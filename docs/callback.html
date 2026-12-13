@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex">
-<title>ツイキャス音声通知：ログイン</title>
+<title>ツイキャス アイテム読上：ログイン</title>
 <style>
   body { margin: 0; padding: 16px; background: #1e1e1e; color: #eee; font-family: sans-serif; font-size: 14px; }
   .よい { color: #7bff9a; }
@@ -35,7 +35,7 @@ if (!window.opener && 値.get("access_token")) {
   表示("ツイキャスへのログインは済みました。ただ、途中で X や Google のページを通ったため、ドックとのつながりが切れました。"
     + "このウィンドウを閉じて、ドックの「ログイン」をもう一度押してください（2回目はすぐ終わります）。", false);
 } else if (!window.opener) {
-  表示("このページは、OBS の「音声通知の設定」ドックの「ログイン」から開いてください。", false);
+  表示("このページは、OBS の「アイテム読上」ドックの「ログイン」から開いてください。", false);
 } else {
   const キャンセル = (値.get("result") ?? 問い.get("result")) === "denied";
   const エラー = 値.get("error") ?? 問い.get("error") ?? (キャンセル ? "キャンセルされました" : null);

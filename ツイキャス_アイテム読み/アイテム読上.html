@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="referrer" content="no-referrer">
-<title>ツイキャス音声通知</title>
+<title>ツイキャス アイテム読上</title>
 <style>
   html, body { margin: 0; background: transparent; font-family: sans-serif; }
   body.画面 { background: #1e1e1e; color: #eee; padding: 12px; font-size: 14px; }
@@ -42,7 +42,7 @@
 
 <!-- 通常のブラウザで開いたとき：OBS への登録の案内だけ -->
 <div id="案内" class="枠" hidden>
-  <h1>ツイキャス音声通知：OBS への登録</h1>
+  <h1>ツイキャス アイテム読上：OBS への登録</h1>
   <section>
     <ol class="手順">
       <li><b>配信用のソースを入れる</b><br>
@@ -50,7 +50,7 @@
         ・「OBSで音声を制御する」を<b>オン</b>、「表示されていないときにソースをシャットダウン」は<b>オフ</b><br>
         ・幅・高さは初期値のままでよい（ドックを作るまではドック用の URL が出て、作った後は何も映りません）。配信で使う全シーンに入れる（2つ目以降は「既存のものを追加」）</li>
       <li><b>設定用のドックを作る</b><br>
-        OBS のメニュー「ドック」→「カスタムブラウザドック」。名前は「音声通知の設定」、URL に次を貼ります。<br>
+        OBS のメニュー「ドック」→「カスタムブラウザドック」。名前は「アイテム読上」、URL に次を貼ります。<br>
         <code id="ドックURL"></code> <button data-コピー="ドックURL">コピー</button><br>
         <span class="補足">ドックは OBS の画面の一部で、配信には映りません。設定はこのドックで行い、OBS の中に保存されます。</span></li>
       <li><b>ログイン（初回と、約180日ごと）</b><br>
