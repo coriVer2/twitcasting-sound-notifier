@@ -52,12 +52,13 @@
           設定はすべて右の「設定」欄で行います。</li>
         <li><b>アプリ登録（初回だけ）</b><br>
           <a href="https://twitcasting.tv/developer.php" target="_blank">ツイキャスの開発者ページ</a>でアプリを登録します。
-          コールバックURLは <code id="受け取りページ表示"></code> にします。
+          コールバックURLは <code>http://localhost/</code> にします。
           表示された ClientID を右の「ClientID」欄に入れます。<br>
           <span class="補足">ClientID は人に教えたり、GitHub などに上げたりしないでください。</span></li>
         <li><b>ログイン（初回と、約180日ごと）</b><br>
           「ログイン」を押すと別のウィンドウが開くので、ツイキャスにログインして連携を許可します。
-          アクセストークンが自動で入ります（ウィンドウは自動で閉じます）。</li>
+          <code>http://localhost/#access_token=…</code> に移動します（「接続できません」と出ますが問題ありません）。
+          そのウィンドウのアドレス欄の中身を<b>丸ごと</b>コピーして「アクセストークン」欄に貼り、ウィンドウを閉じます。</li>
         <li><b>保存（初回だけ選ぶ）</b><br>
           「保存」を押すと保存先を聞かれるので、<b>このページと同じフォルダの <code>設定.js</code></b> を選んで上書きします。
           以後は、欄を書き換えるたびに自動で保存されます。<br>
@@ -130,8 +131,6 @@ const OBS内 = typeof window.obsstudio !== "undefined";
 const 再生待ちの上限 = 20;
 // 確認間隔は固定。API は直近約10秒分しか返さないので 10 秒未満、回数制限（60回/60秒）にも余裕を残す
 const 確認間隔ミリ秒 = 3000;
-// ツイキャスのログインの戻り先（アプリ登録のコールバックURL）。トークンを受け取って、この画面へ渡すページ
-const 受け取りページ = "https://coriver2.github.io/twitcasting-sound-notifier/login.html";
 // 画面で最初から音声ファイルを探しておくアイテム（item_id → 表示名）
 const 主なアイテム = new Map([["coin", "コンティニューコイン"]]);
 
@@ -140,7 +139,7 @@ const 設定項目 = [
   { キー: "ClientID", 既定: "", 種類: "文字",
     説明: "ツイキャスの開発者ページで表示された ClientID（ログインに使う）。人に教えない" },
   { キー: "アクセストークン", 既定: "", 種類: "秘密",
-    説明: "「ログイン」で自動で入る。手で貼る場合は #access_token=… を含むアドレスを丸ごと貼ってよい。人に見せない・送らない" },
+    説明: "「ログイン」後のウィンドウのアドレス（http://localhost/#access_token=…）を丸ごと貼る。人に見せない・送らない" },
   { キー: "音量", 既定: 80, 種類: "バー", 最小: 0, 最大: 100,
     説明: "音量（0〜100）" },
 ];
@@ -624,40 +623,15 @@ function ファイルを再生(パス) {
 }
 
 // ===== ログイン =====
-// 別ウィンドウでツイキャスの認可画面を開く。許可されると 受け取りページ に移動し、そこから
-// postMessage でトークンが届く。state はこの画面から始めたログインかを確かめるための合言葉
-let ログイン待ち = null;
-
+// 別ウィンドウでツイキャスの認可画面を開く。許可後に移動する http://localhost/#access_token=… の
+// アドレスを、利用者がコピーしてトークン欄に貼る（サーバも外部の受け取りページも持たないため）
 function ログインする() {
   if (!設定.ClientID) { 記録("先に「ClientID」欄を入れてください（使い方の 2）", "エラー"); return; }
-  const state = crypto.randomUUID();
   const 窓 = window.open(
-    `${API基点}/oauth2/authorize?client_id=${encodeURIComponent(設定.ClientID)}&response_type=token&state=${state}`,
+    `${API基点}/oauth2/authorize?client_id=${encodeURIComponent(設定.ClientID)}&response_type=token`,
     "ツイキャスにログイン", "popup,width=520,height=760");
   if (!窓) { 記録("ログイン用のウィンドウを開けませんでした（ポップアップがブロックされていないか確認）", "エラー"); return; }
-  ログイン待ち = state;
-  記録("ログイン用のウィンドウを開きました。ツイキャスにログインして、連携を許可してください");
-}
-
-async function ログイン結果を受け取る(事象) {
-  if (事象.origin !== new URL(受け取りページ).origin) return;
-  const 中身 = 事象.data;
-  if (!中身 || 中身.種類 !== "ツイキャスログイン") return;
-  // state が返ってこない場合に備え、返ってきたときだけ照合する（この画面でログインを始めていることは必須）
-  if (!ログイン待ち || (中身.state && 中身.state !== ログイン待ち)) {
-    記録("この画面から始めていないログインの結果が届いたので、使いませんでした", "エラー");
-    return;
-  }
-  ログイン待ち = null;
-  if (中身.エラー || !中身.access_token) {
-    記録(`ログインできませんでした（${中身.エラー || "トークンがありません"}）`, "エラー");
-    return;
-  }
-  document.getElementById("入力_アクセストークン").value = 中身.access_token;
-  await 設定欄が変わった();   // 反映して、保存できるなら自動で保存する
-  const 期限 = 中身.expires_in ? new Date(Date.now() + 中身.expires_in * 1000).toLocaleDateString() : null;
-  記録(`ログインしました${期限 ? `（トークンの有効期限は ${期限} ごろ）` : ""}`);
-  if (未保存) 記録("「保存」を押して、設定.js に保存してください", "エラー");
+  記録("ログイン用のウィンドウを開きました。許可した後のアドレスを丸ごとコピーして「アクセストークン」欄に貼ってください");
 }
 
 // ===== 設定画面の操作 =====
@@ -696,9 +670,7 @@ async function 画面で起動() {
   設定欄を作る();
 
   document.getElementById("保存").onclick = () => 保存する(true);
-  document.getElementById("受け取りページ表示").textContent = 受け取りページ;
   document.getElementById("ログイン").onclick = ログインする;
-  window.addEventListener("message", ログイン結果を受け取る);
   document.getElementById("テスト").onclick = テストする;
   document.getElementById("監視切替").onclick = () => {
     監視中 ? 監視を停止() : 監視を開始();
