@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>ツイキャス音声通知</title>
+<style>
+  html, body { margin: 0; background: transparent; font-family: sans-serif; }
+  body.確認用 { background: #1e1e1e; color: #eee; padding: 16px; }
+  #確認用画面 h1 { font-size: 18px; margin: 0 0 8px; }
+  #確認用画面 p { margin: 4px 0; font-size: 13px; color: #aaa; }
+  #確認用画面 button { margin: 8px 8px 8px 0; padding: 6px 12px; font-size: 14px; }
+  #状態 { margin: 8px 0; padding: 6px 10px; background: #333; border-radius: 4px; }
+  #記録 { font-family: monospace; font-size: 13px; padding-left: 20px; }
+  #記録 li.エラー { color: #ff7b7b; }
+  #記録 li.鳴らす { color: #7bff9a; }
+</style>
+<script src="設定.js"></script>
+<script src="トークン.js"></script>
+</head>
+<body>
+<div id="確認用画面" hidden>
+  <h1>ツイキャス音声通知（確認用画面）</h1>
+  <p>通常のブラウザで開いたときだけ表示されます。OBS のブラウザソースでは何も表示されません。</p>
+  <p>ブラウザは操作するまで音を出さないので、最初に「音を有効にする」を押してください（OBS では不要）。</p>
+  <button id="音を有効化">音を有効にする</button>
+  <button id="テスト">テスト：コンティニューコインを受け取ったことにする</button>
+  <div id="状態">起動中…</div>
+  <ol id="記録" reversed></ol>
+</div>
+
+<script>
+"use strict";
+
+// ===== 定数・状態 =====
+const API基点 = "https://apiv2.twitcasting.tv";
+// OBS のブラウザソースでは window.obsstudio が用意される
+const OBS内 = typeof window.obsstudio !== "undefined";
+// API の取得範囲（直近約10秒）を超えないよう 9 秒で頭打ち。下限は回数制限（60回/60秒）から 1 秒
+const 確認間隔 = Math.min(Math.max(Number(設定.確認間隔ミリ秒) || 3000, 1000), 9000);
+const 再生待ちの上限 = 20;
+// トークン.js が無くても止まらないようにする
+const トークン = typeof アクセストークン === "string" ? アクセストークン.trim() : "";
+
+let 次のslice_id = -1;
+let 初回 = true;
+const 処理済みID = new Set();
+let 再生待ち件数 = 0;
+let 再生中 = false;
+let 音声コンテキスト = null;
+
+// ===== 表示 =====
+function 記録(文, 種別 = "情報") {
+  console.log(`[${種別}] ${文}`);
+  if (OBS内) return;
+  const 行 = document.createElement("li");
+  行.textContent = `${new Date().toLocaleTimeString()}  ${文}`;
+  行.className = 種別;
+  const 一覧 = document.getElementById("記録");
+  一覧.prepend(行);
+  while (一覧.children.length > 200) 一覧.lastElementChild.remove();
+}
+
+function 状態表示(文) {
+  if (!OBS内) document.getElementById("状態").textContent = 文;
+}
+
+// ===== 判定 =====
+function 対象か(アイテム) {
+  const 名前 = String(アイテム.item_name ?? "");
+  const ID = String(アイテム.item_id ?? "");
+  return 設定.対象アイテム名.some(語 => 語 && 名前.includes(語))
+      || 設定.対象アイテムID.includes(ID);
+}
+
+// API の応答 1 回分を処理する。同じアイテムを 2 回鳴らさないよう id で重複を除く
+function 取得結果を処理(応答) {
+  const 一覧 = Array.isArray(応答.gifts) ? 応答.gifts : [];
+  if (typeof 応答.slice_id === "number" && 応答.slice_id > 次のslice_id) 次のslice_id = 応答.slice_id;
+
+  for (const アイテム of [...一覧].sort((a, b) => a.id - b.id)) {
+    if (処理済みID.has(アイテム.id)) continue;
+    処理済みID.add(アイテム.id);
+
+    const 鳴らす = 対象か(アイテム) && !初回;
+    const 補足 = 初回 ? "（起動前に届いた分なので鳴らさない）" : 鳴らす ? " → 音を鳴らす" : "";
+    記録(`${アイテム.user_name}（@${アイテム.user_screen_id}）: ${アイテム.item_name}`
+       + ` [item_id=${アイテム.item_id} / mp=${アイテム.item_mp}]${補足}`, 鳴らす ? "鳴らす" : "情報");
+    if (鳴らす) 再生を予約();
+  }
+  初回 = false;
+
+  // id は増えていくので、古いものから捨てる
+  if (処理済みID.size > 1000) {
+    const 残す = [...処理済みID].sort((a, b) => a - b).slice(-500);
+    処理済みID.clear();
+    残す.forEach(id => 処理済みID.add(id));
+  }
+}
+
+// ===== 取得 =====
+async function 確認する() {
+  let 次の待ち = 確認間隔;
+  try {
+    const 応答 = await fetch(`${API基点}/gifts?slice_id=${次のslice_id}`, {
+      headers: {
+        "Accept": "application/json",
+        "X-Api-Version": "2.0",
+        "Authorization": `Bearer ${トークン}`,
+      },
+      cache: "no-store",
+    });
+    if (応答.ok) {
+      取得結果を処理(await 応答.json());
+      状態表示(`監視中（${確認間隔 / 1000}秒ごと） 最終確認 ${new Date().toLocaleTimeString()}`);
+    } else {
+      const 本文 = await 応答.json().catch(() => ({}));
+      const コード = 本文?.error?.code;
+      if (応答.status === 401) {
+        次の待ち = 60000;
+        記録("アクセストークンが無効です（期限切れ・入力ミス）。トークン.js を確認してください。1分後に再試行します", "エラー");
+        状態表示("停止中：アクセストークンが無効");
+      } else if (コード === 2000) {
+        次の待ち = 60000;
+        記録("API の回数制限に達しました。1分待ちます（同じトークンを使う他のツールが無いか確認）", "エラー");
+      } else {
+        次の待ち = 10000;
+        記録(`API エラー HTTP ${応答.status} code=${コード ?? "-"} ${本文?.error?.message ?? ""}`, "エラー");
+      }
+    }
+  } catch (エラー) {
+    次の待ち = 10000;
+    記録(`通信エラー: ${エラー.message}（10秒後に再試行）`, "エラー");
+  }
+  setTimeout(確認する, 次の待ち);
+}
+
+// ===== 再生 =====
+function 再生を予約() {
+  if (再生待ち件数 >= 再生待ちの上限) return;
+  再生待ち件数++;
+  if (!再生中) 次を再生();
+}
+
+async function 次を再生() {
+  if (再生待ち件数 === 0) { 再生中 = false; return; }
+  再生待ち件数--;
+  再生中 = true;
+  try {
+    await (設定.音声ファイル ? ファイルを再生() : チャイムを再生());
+  } catch (エラー) {
+    記録(`再生できませんでした: ${エラー.message}`, "エラー");
+  }
+  次を再生();
+}
+
+function ファイルを再生() {
+  return new Promise((完了, 失敗) => {
+    const 音 = new Audio(設定.音声ファイル);
+    音.volume = 設定.音量;
+    音.onended = 完了;
+    音.onerror = () => 失敗(new Error(`音声ファイルを読めません: ${設定.音声ファイル}`));
+    音.play().catch(失敗);
+  });
+}
+
+// 音声ファイル未指定のときの内蔵チャイム（ド・ミ・ソ・ド）
+async function チャイムを再生() {
+  音声コンテキスト ??= new AudioContext();
+  if (音声コンテキスト.state === "suspended") await 音声コンテキスト.resume();
+  const 開始 = 音声コンテキスト.currentTime + 0.05;
+  const 音程 = [523.25, 659.25, 783.99, 1046.5];
+  const 間隔 = 0.12;
+  音程.forEach((周波数, i) => {
+    const 発振 = 音声コンテキスト.createOscillator();
+    const 音量 = 音声コンテキスト.createGain();
+    発振.type = "triangle";
+    発振.frequency.value = 周波数;
+    const t = 開始 + i * 間隔;
+    音量.gain.setValueAtTime(0, t);
+    音量.gain.linearRampToValueAtTime(設定.音量 * 0.5, t + 0.01);
+    音量.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
+    発振.connect(音量).connect(音声コンテキスト.destination);
+    発振.start(t);
+    発振.stop(t + 0.65);
+  });
+  await new Promise(r => setTimeout(r, (音程.length * 間隔 + 0.7) * 1000));
+}
+
+// ===== 確認用画面のボタン =====
+function テストする() {
+  const 疑似 = {
+    id: -Date.now(), item_id: "test", item_name: "コンティニューコイン（テスト）", item_mp: 0,
+    user_name: "テスト", user_screen_id: "test",
+  };
+  if (対象か(疑似)) {
+    記録(`テスト: ${疑似.item_name} → 音を鳴らす`, "鳴らす");
+    再生を予約();
+  } else {
+    記録("テスト: 設定.js の対象アイテム名に合わないため鳴りません", "エラー");
+  }
+}
+
+// ===== 起動 =====
+if (!OBS内) {
+  document.body.classList.add("確認用");
+  document.getElementById("確認用画面").hidden = false;
+  document.getElementById("音を有効化").onclick = async () => {
+    音声コンテキスト ??= new AudioContext();
+    await 音声コンテキスト.resume();
+    記録("音を有効にしました");
+  };
+  document.getElementById("テスト").onclick = テストする;
+}
+
+if (!トークン) {
+  記録("トークン.js の アクセストークン が空です（ファイルが無い場合も含む）。監視は始めません（テストボタンは使えます）", "エラー");
+  状態表示("停止中：アクセストークン未設定");
+} else {
+  記録(`監視を始めます（${確認間隔 / 1000}秒ごと）`);
+  確認する();
+}
+</script>
+</body>
+</html>
