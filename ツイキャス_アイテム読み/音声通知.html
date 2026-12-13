@@ -55,7 +55,7 @@
         <code>音声ファイル</code> フォルダに <code>&lt;item_id&gt;_1.mp3</code>、<code>_2.mp3</code>… と1から順に番号を付けて入れます。
         例）コンティニューコイン（item_id は <code>coin</code>）：<code>coin_1.mp3</code>、<code>coin_2.mp3</code>…<br>
         　　コンティニューコイン爆＝5枚（item_id は <code>coin_baku5</code>）：<code>coin_baku5_1.mp3</code>…<br>
-        <span class="補足">ファイルが無いアイテムは鳴りません。届いたアイテムの item_id はドックの「記録」に出ます。
+        <span class="補足">ちょうどの名前が無いときは、最後の「_〜」を外した名前の音を使います（コイン爆に専用の音が無ければ <code>coin</code> の音）。ファイルが無いアイテムは鳴りません。届いたアイテムの item_id はドックの「記録」に出ます。
           入れたら OBS で配信用のソースの「現在のページのキャッシュを更新」を押します。</span></li>
     </ol>
     <p class="注意">⚠ このフォルダを移動したら、ドックの URL を登録し直してください（保存した設定は残ります）。</p>
@@ -228,6 +228,19 @@ function 音声を探す(ID) {
   return 音声一覧.get(ID);
 }
 
+// item_id ちょうどの音声ファイルが無いときは、最後の「_〜」を外した ID で探し直す（無ければさらに外す）。
+// 例）coin_baku5 に coin_baku5_1.mp3 が無ければ coin_1.mp3 … を使う。どれも無ければ ID は null
+async function 使う音声を探す(ID) {
+  for (let 探すID = ID; 探すID !== ""; ) {
+    const 候補 = await 音声を探す(探すID);
+    if (候補.length > 0) return { ID: 探すID, 候補 };
+    const 区切り = 探すID.lastIndexOf("_");
+    if (区切り <= 0) break;
+    探すID = 探すID.slice(0, 区切り);
+  }
+  return { ID: null, 候補: [] };
+}
+
 async function 鳴らす音を選ぶ(ID) {
   const 候補 = await 音声を探す(ID);
   if (候補.length === 0) return null;
@@ -251,12 +264,14 @@ async function 取得結果を処理(応答) {
 
     const ID = String(アイテム.item_id ?? "");
     const 起動前 = 初回;
-    const 音あり = !起動前 && ID !== "" && (await 音声を探す(ID)).length > 0;
+    const 使う = 起動前 || ID === "" ? null : (await 使う音声を探す(ID)).ID;
+    const 音あり = 使う !== null;
     const 補足 = 起動前 ? "（起動前に届いた分なので鳴らさない）"
-      : 音あり ? " → 音を鳴らす" : `（${ID}_1.mp3 が無いので鳴らさない）`;
+      : !音あり ? `（${ID}_1.mp3 が無いので鳴らさない）`
+      : 使う === ID ? " → 音を鳴らす" : ` → ${使う} の音を鳴らす（${ID}_1.mp3 が無いため）`;
     記録(`${アイテム.user_name}（@${アイテム.user_screen_id}）: ${アイテム.item_name}`
        + ` [item_id=${ID} / mp=${アイテム.item_mp}]${補足}`, 音あり ? "鳴らす" : "情報");
-    if (音あり) 再生を予約(ID);
+    if (音あり) 再生を予約(使う);
   }
   初回 = false;
 
@@ -377,12 +392,13 @@ function ソースで起動() {
     } else if (事象.key === 鍵.テスト) {
       const 依頼 = 読む(鍵.テスト, null);
       if (!依頼?.ID) return;
-      if ((await 音声を探す(依頼.ID)).length === 0) {
+      const 使う = (await 使う音声を探す(依頼.ID)).ID;
+      if (使う === null) {
         記録(`テスト: ${音声フォルダ}/${依頼.ID}_1.mp3 が見つかりません（入れたらソースのキャッシュを更新）`, "エラー");
         return;
       }
-      記録(`テスト: item_id=${依頼.ID} → 音を鳴らす`, "鳴らす");
-      再生を予約(依頼.ID);
+      記録(`テスト: item_id=${依頼.ID} → ${使う === 依頼.ID ? "音を鳴らす" : `${使う} の音を鳴らす（${依頼.ID}_1.mp3 が無いため）`}`, "鳴らす");
+      再生を予約(使う);
     }
   });
   監視を開始();
@@ -437,8 +453,10 @@ function 設定欄を表示() {
 async function 音声の有無を表示() {
   const 行 = [];
   for (const [ID, 名前] of 主なアイテム) {
-    const 候補 = await 音声を探す(ID);
-    行.push(`${名前}（${ID}）：${候補.length ? `音声ファイル ${候補.length}個` : `音声ファイルなし（${ID}_1.mp3 を入れると鳴る）`}`);
+    const { ID: 使う, 候補 } = await 使う音声を探す(ID);
+    const 内容 = 使う === null ? `音声ファイルなし（${ID}_1.mp3 を入れると鳴る）`
+      : 使う === ID ? `音声ファイル ${候補.length}個` : `${使う} の音を使う（${ID}_1.mp3 を入れると専用の音）`;
+    行.push(`${名前}（${ID}）：${内容}`);
   }
   document.getElementById("音声の有無").textContent = 行.join(" ／ ");
 }
