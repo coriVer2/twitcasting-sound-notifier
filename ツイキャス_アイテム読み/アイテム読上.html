@@ -11,6 +11,14 @@
   h1 { font-size: 18px; margin: 0 0 10px; }
   h2 { font-size: 15px; margin: 0 0 8px; padding-bottom: 4px; border-bottom: 1px solid #444; }
   section { background: #2a2a2a; border-radius: 6px; padding: 10px 12px; margin-bottom: 12px; }
+  /* ドックの設定画面：枠を付けず、項目の間は区切り線だけ（ドックは狭いので詰める） */
+  body.ドック { padding: 6px 8px; font-size: 13px; }
+  #設定画面 .区画 { padding: 6px 0 8px; border-bottom: 1px solid #444; }
+  #設定画面 .区画:last-child { border-bottom: none; }
+  #設定画面 h2 { font-size: 13px; margin: 0 0 4px; padding: 0; border: none; color: #aaa; }
+  #設定画面 .入力行 { grid-template-columns: 5em 1fr; margin: 4px 0; }
+  #設定画面 button { padding: 3px 10px; font-size: 13px; }
+  #設定画面 .状態 { padding: 4px 8px; margin: 4px 0; }
   ol.手順 { padding-left: 20px; margin: 0; line-height: 1.7; }
   ol.手順 li { margin-bottom: 8px; }
   .注意 { color: #ffcf6b; }
@@ -77,39 +85,33 @@
 </div>
 
 <!-- OBS のドックで開いたとき：設定画面 -->
-<div id="設定画面" class="枠" hidden>
-  <section>
+<div id="設定画面" hidden>
+  <div class="区画">
     <h2>設定</h2>
     <div class="入力行">
       <span>ログイン</span>
       <div class="横"><button id="ログイン" class="主">ログイン</button><span id="ログイン状態"></span></div>
     </div>
     <div class="入力行">
-      <label for="アクセストークン">トークン</label>
-      <input id="アクセストークン" type="password" autocomplete="off" spellcheck="false">
-      <span class="補足">「ログイン」で自動で入る。手で入れる場合は #access_token=… を含むアドレスを丸ごと貼ってよい</span>
-    </div>
-    <div class="入力行">
       <label for="音量">音量</label>
       <div class="横"><input id="音量" type="range" min="0" max="100" step="1" style="flex:1"><span id="音量の値"></span></div>
     </div>
-  </section>
+  </div>
 
-  <section>
+  <div class="区画">
     <h2>配信用ソースの状態</h2>
     <div id="ソースの状態" class="状態">確認中…</div>
     <div class="横">
       <input id="テストID" class="狭い" value="coin" aria-label="テストする item_id">
       <button id="テスト">テスト</button>
-      <span class="補足">配信用ソースで、この item_id の音を鳴らします</span>
+      <span class="補足">この item_id の音をソースで鳴らす</span>
     </div>
-    <div id="音声の有無" class="補足"></div>
-  </section>
+  </div>
 
-  <section>
+  <div class="区画">
     <h2>記録（届いたアイテムはすべてここに出ます）</h2>
     <ol id="記録" reversed></ol>
-  </section>
+  </div>
 </div>
 
 <script>
@@ -131,8 +133,6 @@ const ソース停止とみなす秒 = 15;
 // ドックは2秒ごとに生きている印を書く。これより古ければドックが無いとみなし、ソースにドック用の URL を出す
 const ドック印の間隔ミリ秒 = 2000;
 const ドック無しとみなす秒 = 10;
-// ドックで最初から音声ファイルの有無を見せるアイテム（item_id → 表示名）
-const 主なアイテム = new Map([["coin", "コンティニューコイン"], ["coin_baku5", "コンティニューコイン爆（5枚）"]]);
 
 // OBS の中では、ドックもソースも同じ http://absolute の保存領域（localStorage）を使う。
 // 他のツールのローカルファイルとも共有されうるので、鍵に名前を付ける
@@ -465,7 +465,6 @@ function ソースの状態を表示() {
 }
 
 function 設定欄を表示() {
-  document.getElementById("アクセストークン").value = 設定.アクセストークン;
   document.getElementById("音量").value = 設定.音量;
   document.getElementById("音量の値").textContent = 設定.音量;
   const 表示 = document.getElementById("ログイン状態");
@@ -480,17 +479,6 @@ function 設定欄を表示() {
       ? `ログイン済み（有効期限 ${new Date(設定.有効期限).toLocaleDateString()} ごろ）` : "ログイン済み";
     表示.className = "よい";
   }
-}
-
-async function 音声の有無を表示() {
-  const 行 = [];
-  for (const [ID, 名前] of 主なアイテム) {
-    const { ID: 使う, 候補 } = await 使う音声を探す(ID);
-    const 内容 = 使う === null ? `音声ファイルなし（${ID}_1.mp3 を入れると鳴る）`
-      : 使う === ID ? `音声ファイル ${候補.length}個` : `${使う} の音を使う（${ID}_1.mp3 を入れると専用の音）`;
-    行.push(`${名前}（${ID}）：${内容}`);
-  }
-  document.getElementById("音声の有無").textContent = 行.join(" ／ ");
 }
 
 // 別ウィンドウでツイキャスの認可画面を開く。許可後は GitHub Pages の callback.html に戻り、
@@ -540,7 +528,7 @@ function ログインの結果を受け取る(事象) {
 }
 
 function ドックで起動() {
-  document.body.classList.add("画面");
+  document.body.classList.add("画面", "ドック");
   document.getElementById("設定画面").hidden = false;
   const 生きている印 = () => 書く(鍵.ドック, { パス: 今のパス(), 時刻: Date.now() });
   生きている印();
@@ -548,13 +536,8 @@ function ドックで起動() {
   設定欄を表示();
   記録を表示();
   ソースの状態を表示();
-  音声の有無を表示();
   setInterval(ソースの状態を表示, 2000);
 
-  document.getElementById("アクセストークン").addEventListener("change", 事象 => {
-    設定を書く({ アクセストークン: トークンを取り出す(事象.target.value), 有効期限: null });
-    設定欄を表示();
-  });
   document.getElementById("音量").addEventListener("input", 事象 => {
     document.getElementById("音量の値").textContent = 事象.target.value;
   });
