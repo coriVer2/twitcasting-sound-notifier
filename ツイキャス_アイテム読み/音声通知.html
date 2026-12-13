@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>ツイキャス音声通知</title>
+<style>
+  html, body { margin: 0; background: transparent; font-family: sans-serif; }
+  body.設定画面 { background: #1e1e1e; color: #eee; padding: 16px; font-size: 14px; }
+  #画面 { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(360px, 1.2fr); gap: 20px; max-width: 1200px; margin: 0 auto; }
+  @media (max-width: 760px) { #画面 { grid-template-columns: 1fr; } }
+  h1 { font-size: 20px; margin: 0 0 12px; grid-column: 1 / -1; }
+  h2 { font-size: 15px; margin: 0 0 8px; padding-bottom: 4px; border-bottom: 1px solid #444; }
+  section { background: #2a2a2a; border-radius: 6px; padding: 12px 14px; margin-bottom: 14px; }
+  ol.手順 { padding-left: 20px; margin: 0; line-height: 1.7; }
+  ol.手順 li { margin-bottom: 6px; }
+  .注意 { color: #ffcf6b; }
+  .補足 { color: #aaa; font-size: 12px; }
+  code { background: #111; padding: 1px 4px; border-radius: 3px; }
+  a { color: #7bb8ff; }
+  label { display: grid; grid-template-columns: 9em 1fr; align-items: center; gap: 8px; margin: 6px 0; }
+  input[type=text], input[type=password], input[type=number] { width: 100%; box-sizing: border-box; padding: 5px 6px; background: #111; color: #eee; border: 1px solid #555; border-radius: 3px; }
+  .行 { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  button { padding: 6px 12px; font-size: 14px; cursor: pointer; }
+  button.主 { background: #2f6fd6; color: #fff; border: none; border-radius: 3px; }
+  #状態 { margin: 8px 0; padding: 6px 10px; background: #111; border-radius: 4px; }
+  #記録 { font-family: monospace; font-size: 12px; padding-left: 20px; max-height: 260px; overflow-y: auto; margin: 0; }
+  #記録 li.エラー { color: #ff7b7b; }
+  #記録 li.鳴らす { color: #7bff9a; }
+  table.設定一覧 { border-collapse: collapse; width: 100%; }
+  table.設定一覧 th { text-align: left; font-weight: normal; color: #aaa; width: 9em; padding: 3px 6px 3px 0; vertical-align: top; }
+  table.設定一覧 td { padding: 3px 0; word-break: break-all; }
+  #ini選択 { display: none; }
+</style>
+</head>
+<body>
+<div id="画面" hidden>
+  <h1>ツイキャス音声通知</h1>
+
+  <!-- 左：使い方 -->
+  <div>
+    <section>
+      <h2>使い方</h2>
+      <ol class="手順">
+        <li><b>設定.ini を開く</b><br>
+          このページと同じフォルダの <code>設定.ini</code> を右クリック →「プログラムから開く」→「メモ帳」。
+          書き換えたら<b>上書き保存</b>します。</li>
+        <li><b>アプリ登録（初回だけ）</b><br>
+          <a href="https://twitcasting.tv/developer.php" target="_blank">ツイキャスの開発者ページ</a>でアプリを登録します。
+          コールバックURLは <code>http://localhost/</code> にします。
+          表示された ClientID を設定.ini の <code>ClientID =</code> の後ろに書きます。</li>
+        <li><b>トークン取得（初回と、約180日ごと）</b><br>
+          右の「設定.ini を読み込む」→「トークンを取得」を押して連携を許可します。
+          <code>http://localhost/#access_token=…</code> に移動します（「接続できません」と出ますが問題ありません）。
+          そのアドレス欄の中身を<b>丸ごと</b>コピーして、設定.ini の <code>アクセストークン =</code> の後ろに貼ります。</li>
+        <li><b>音を入れる</b><br>
+          <code>音声ファイル</code> フォルダに <code>コンティニュー_1.mp3</code>、<code>コンティニュー_2.mp3</code>… と
+          <b>1から順に番号を付けて</b>入れます。届くたびにこの中からランダムに1つ鳴ります（1つも無ければ内蔵チャイム）。<br>
+          <span class="補足">「コンティニュー」の部分は設定.ini の「対象アイテム名」と同じ名前にします。番号が抜けると、その先は使われません。</span></li>
+        <li><b>確認</b><br>
+          「設定.ini を読み込む」→「音を有効にする」→「テスト」で音が鳴るか確かめます。
+          「監視を開始」で状態が「監視中」になれば接続できています。確かめたら<b>「監視を停止」</b>してください（OBS と両方で鳴ってしまうため）。</li>
+        <li><b>OBS に入れる</b><br>
+          OBS でソースの「＋」→「ブラウザ」。<br>
+          ・「ローカルファイル」を<b>オン</b>にして、「参照」でこの <code>音声通知.html</code> を選ぶ<br>
+          ・幅・高さは小さくてよい（何も表示されません）<br>
+          ・「OBSで音声を制御する」を<b>オン</b>（配信に音が乗ります）<br>
+          ・「表示されていないときにソースをシャットダウン」は<b>オフ</b><br>
+          ・配信で使う全シーンに入れる（2つ目以降は「既存のものを追加」）</li>
+        <li><b>設定や音を変えたとき</b><br>
+          設定.ini を上書き保存（音は差し替え）→ OBS でソースのプロパティを開き「現在のページのキャッシュを更新」を押します。</li>
+      </ol>
+      <p class="注意">⚠ 設定.ini にはアクセストークンが入ります。配信画面に映したり、人に送ったりしないでください。</p>
+      <p class="補足">鳴る条件：アイテム名に「対象アイテム名」のどれかを含む、または item_id が「対象アイテムID」のどれかと一致。
+        起動前に届いていた分と、同じアイテムの2回目は鳴りません。item_id で一致したときは、先頭の対象アイテム名の音を使います。</p>
+    </section>
+  </div>
+
+  <!-- 右：設定・操作・記録 -->
+  <div>
+    <section>
+      <h2>設定（設定.ini の内容）</h2>
+      <div class="行">
+        <button id="ini読み込み" class="主">設定.ini を読み込む</button>
+        <button id="トークン取得">トークンを取得</button>
+        <input type="file" id="ini選択" accept=".ini,text/plain">
+      </div>
+      <p class="補足">ボタンを押したら、このフォルダの「設定.ini」を選んでください。設定.ini を書き換えたら、もう一度読み込みます。</p>
+      <table class="設定一覧" id="設定一覧"></table>
+    </section>
+
+    <section>
+      <h2>操作</h2>
+      <div class="行">
+        <button id="音を有効化">音を有効にする</button>
+        <button id="テスト">テスト</button>
+        <button id="監視切替" class="主">監視を開始</button>
+      </div>
+      <div id="状態">停止中</div>
+    </section>
+
+    <section>
+      <h2>記録（届いたアイテムはすべてここに出ます）</h2>
+      <ol id="記録" reversed></ol>
+    </section>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+// ===== 定数・状態 =====
+const API基点 = "https://apiv2.twitcasting.tv";
+const 設定ファイル = "設定.ini";
+const 音声フォルダ = "音声ファイル";
+const 音声の最大番号 = 50;
+// OBS のブラウザソースでは window.obsstudio が用意される
+const OBS内 = typeof window.obsstudio !== "undefined";
+const 再生待ちの上限 = 20;
+const 既定設定 = {
+  クライアントID: "",
+  アクセストークン: "",
+  対象アイテム名: ["コンティニュー"],
+  対象アイテムID: [],
+  音量: 0.8,
+  確認間隔秒: 3,
+};
+// 設定.ini のキー → 設定の項目
+const iniのキー = {
+  "ClientID": "クライアントID",
+  "アクセストークン": "アクセストークン",
+  "対象アイテム名": "対象アイテム名",
+  "対象アイテムID": "対象アイテムID",
+  "音量": "音量",
+  "確認間隔": "確認間隔秒",
+};
+
+let 設定 = { ...既定設定 };
+let 設定読み込み済み = false;
+const 音声一覧 = new Map();   // 対象アイテム名 → 音声ファイルのパスの配列
+const 前回の音声 = new Map(); // 対象アイテム名 → 前回鳴らしたパス（続けて同じ音にならないように）
+let 監視の世代 = 0;   // 停止・再開で古い確認ループを止めるための番号
+let 監視中 = false;
+let 次のslice_id = -1;
+let 初回 = true;
+const 処理済みID = new Set();
+const 再生待ち = [];
+let 再生中 = false;
+let 音声コンテキスト = null;
+
+// ===== 設定.ini の読み込み =====
+// メモ帳の保存形式の違いに備え、UTF-8 で読めなければ Shift_JIS として読む
+function 文字にする(バイト列) {
+  try { return new TextDecoder("utf-8", { fatal: true }).decode(バイト列); }
+  catch { return new TextDecoder("shift_jis").decode(バイト列); }
+}
+
+function iniを解釈(本文) {
+  const 結果 = { ...既定設定 };
+  for (const 生の行 of 本文.split(/\r?\n/)) {
+    const 行 = 生の行.trim();
+    if (!行 || 行.startsWith(";") || 行.startsWith("#") || 行.startsWith("[")) continue;
+    const 位置 = 行.search(/[=＝]/);
+    if (位置 < 0) { 記録(`設定.ini の読めない行を飛ばしました: ${行}`, "エラー"); continue; }
+    const キー = 行.slice(0, 位置).trim();
+    const 値 = 行.slice(位置 + 1).trim();
+    const 項目 = iniのキー[キー];
+    if (!項目) { 記録(`設定.ini の知らない項目を飛ばしました: ${キー}`, "エラー"); continue; }
+    switch (項目) {
+      case "アクセストークン": 結果[項目] = トークンを取り出す(値); break;
+      case "対象アイテム名":
+      case "対象アイテムID": 結果[項目] = 一覧に分ける(値); break;
+      case "音量": {
+        const 数 = Number(全角数字を半角に(値));
+        if (値 !== "" && Number.isFinite(数)) 結果.音量 = Math.min(Math.max(数, 0), 100) / 100;
+        break;
+      }
+      case "確認間隔秒": {
+        const 数 = Number(全角数字を半角に(値));
+        if (値 !== "" && Number.isFinite(数)) 結果.確認間隔秒 = 数;
+        break;
+      }
+      default: 結果[項目] = 値;
+    }
+  }
+  return 結果;
+}
+
+function 全角数字を半角に(文) {
+  return 文.replace(/[０-９．]/g, 字 => String.fromCharCode(字.charCodeAt(0) - 0xFEE0));
+}
+
+// 同じフォルダの 設定.ini を直接読む。OBS（ローカルファイル）では読めるが、
+// 通常のブラウザでファイルとして開いたときは読めない（その場合は選んでもらう）
+async function iniを直接読む() {
+  const 応答 = await fetch(設定ファイル, { cache: "no-store" });
+  if (!応答.ok) throw new Error(`HTTP ${応答.status}`);
+  return 文字にする(await 応答.arrayBuffer());
+}
+
+async function 設定を適用(本文) {
+  設定 = iniを解釈(本文);
+  設定読み込み済み = true;
+  記録(`設定.ini を読み込みました（対象：${設定.対象アイテム名.join("、") || "なし"}）`);
+  if (!トークン()) 記録("設定.ini のアクセストークンが空です", "エラー");
+  await 音声を探す();
+  if (!OBS内) 設定一覧を表示();
+}
+
+// ===== 音声ファイルを探す =====
+// ブラウザはフォルダの中身を一覧できないので、<名前>_1.mp3, _2.mp3 … と順に試し、無い番号で止める
+function 音声があるか(パス) {
+  return new Promise(結果 => {
+    const 音 = new Audio();
+    const 終わる = あり => { clearTimeout(時間切れ); 音.removeAttribute("src"); 結果(あり); };
+    const 時間切れ = setTimeout(() => 終わる(false), 5000);
+    音.preload = "metadata";
+    音.onloadedmetadata = () => 終わる(true);
+    音.onerror = () => 終わる(false);
+    音.src = パス;
+  });
+}
+
+async function 音声を探す() {
+  音声一覧.clear();
+  前回の音声.clear();
+  for (const 名前 of 設定.対象アイテム名) {
+    const 見つかった = [];
+    for (let 番号 = 1; 番号 <= 音声の最大番号; 番号++) {
+      const パス = `${音声フォルダ}/${encodeURIComponent(名前)}_${番号}.mp3`;
+      if (!(await 音声があるか(パス))) break;
+      見つかった.push(パス);
+    }
+    音声一覧.set(名前, 見つかった);
+    記録(見つかった.length
+      ? `音声：「${名前}」は ${見つかった.length} 個見つかりました`
+      : `音声：「${名前}_1.mp3」が見つからないので内蔵チャイムを使います`);
+  }
+}
+
+function 鳴らす音を選ぶ(名前) {
+  const 候補 = 音声一覧.get(名前) ?? [];
+  if (候補.length === 0) return null;
+  const 前回 = 前回の音声.get(名前);
+  const 選べる = 候補.length > 1 ? 候補.filter(パス => パス !== 前回) : 候補;
+  const 選んだ = 選べる[Math.floor(Math.random() * 選べる.length)];
+  前回の音声.set(名前, 選んだ);
+  return 選んだ;
+}
+
+// ===== 小道具 =====
+// API の取得範囲（直近約10秒）を超えないよう 9 秒で頭打ち。下限は回数制限（60回/60秒）から 1 秒
+function 確認間隔ミリ秒() {
+  return Math.min(Math.max(Math.round(Number(設定.確認間隔秒)) || 3, 1), 9) * 1000;
+}
+
+function トークン() {
+  return String(設定.アクセストークン ?? "").trim();
+}
+
+// コールバック先のアドレスを丸ごと貼られても、トークン部分だけ取り出す
+function トークンを取り出す(入力) {
+  const 文 = String(入力).trim();
+  const 一致 = 文.match(/access_token=([^&\s]+)/);
+  return 一致 ? decodeURIComponent(一致[1]) : 文;
+}
+
+function 一覧に分ける(文) {
+  return String(文).split(/[,、，]/).map(語 => 語.trim()).filter(Boolean);
+}
+
+// ===== 表示 =====
+function 記録(文, 種別 = "情報") {
+  (種別 === "エラー" ? console.error : console.log)(`[${種別}] ${文}`);
+  if (OBS内) return;
+  const 行 = document.createElement("li");
+  行.textContent = `${new Date().toLocaleTimeString()}  ${文}`;
+  行.className = 種別;
+  const 一覧 = document.getElementById("記録");
+  一覧.prepend(行);
+  while (一覧.children.length > 200) 一覧.lastElementChild.remove();
+}
+
+function 状態表示(文) {
+  if (!OBS内) document.getElementById("状態").textContent = 文;
+}
+
+function 設定一覧を表示() {
+  const 表 = document.getElementById("設定一覧");
+  表.replaceChildren();
+  const 行を足す = (見出し, 内容) => {
+    const 行 = 表.insertRow();
+    const 見 = document.createElement("th");
+    見.textContent = 見出し;
+    行.append(見);
+    行.insertCell().textContent = 内容;
+  };
+  if (!設定読み込み済み) { 行を足す("状態", "まだ読み込んでいません"); return; }
+  const 伏せる = 文 => 文 ? `${文.slice(0, 4)}…（${文.length}文字）` : "（空）";
+  行を足す("ClientID", 設定.クライアントID || "（空）");
+  行を足す("アクセストークン", 伏せる(トークン()));
+  行を足す("対象アイテム名", 設定.対象アイテム名.join("、") || "（なし）");
+  行を足す("対象アイテムID", 設定.対象アイテムID.join("、") || "（なし）");
+  行を足す("音量", `${Math.round(設定.音量 * 100)}%`);
+  行を足す("確認間隔", `${確認間隔ミリ秒() / 1000}秒`);
+  for (const [名前, 候補] of 音声一覧) {
+    行を足す(`音声：${名前}`, 候補.length
+      ? 候補.map(パス => decodeURIComponent(パス.split("/").pop())).join("、")
+      : "見つからない（内蔵チャイム）");
+  }
+}
+
+// ===== 判定 =====
+// 鳴らすなら、どの対象アイテム名の音を使うかを返す。鳴らさないなら null
+function 対象か(アイテム) {
+  const 名前 = String(アイテム.item_name ?? "");
+  const ID = String(アイテム.item_id ?? "");
+  const 一致した名前 = 設定.対象アイテム名.find(語 => 語 && 名前.includes(語));
+  if (一致した名前) return 一致した名前;
+  if (設定.対象アイテムID.includes(ID)) return 設定.対象アイテム名[0] ?? "";
+  return null;
+}
+
+// API の応答 1 回分を処理する。同じアイテムを 2 回鳴らさないよう id で重複を除く
+function 取得結果を処理(応答) {
+  const 一覧 = Array.isArray(応答.gifts) ? 応答.gifts : [];
+  if (typeof 応答.slice_id === "number" && 応答.slice_id > 次のslice_id) 次のslice_id = 応答.slice_id;
+
+  for (const アイテム of [...一覧].sort((a, b) => a.id - b.id)) {
+    if (処理済みID.has(アイテム.id)) continue;
+    処理済みID.add(アイテム.id);
+
+    const 音の名前 = 対象か(アイテム);
+    const 鳴らす = 音の名前 !== null && !初回;
+    const 補足 = 初回 ? "（起動前に届いた分なので鳴らさない）" : 鳴らす ? " → 音を鳴らす" : "";
+    記録(`${アイテム.user_name}（@${アイテム.user_screen_id}）: ${アイテム.item_name}`
+       + ` [item_id=${アイテム.item_id} / mp=${アイテム.item_mp}]${補足}`, 鳴らす ? "鳴らす" : "情報");
+    if (鳴らす) 再生を予約(音の名前);
+  }
+  初回 = false;
+
+  // id は増えていくので、古いものから捨てる
+  if (処理済みID.size > 1000) {
+    const 残す = [...処理済みID].sort((a, b) => a - b).slice(-500);
+    処理済みID.clear();
+    残す.forEach(id => 処理済みID.add(id));
+  }
+}
+
+// ===== 監視 =====
+function 監視を開始() {
+  if (!設定読み込み済み) {
+    記録("先に「設定.ini を読み込む」を押してください", "エラー");
+    return false;
+  }
+  if (!トークン()) {
+    記録("アクセストークンが空です。監視を始められません", "エラー");
+    状態表示("停止中：アクセストークン未設定");
+    return false;
+  }
+  監視の世代++;
+  監視中 = true;
+  初回 = true;
+  次のslice_id = -1;
+  記録(`監視を始めます（${確認間隔ミリ秒() / 1000}秒ごと）`);
+  確認する(監視の世代);
+  return true;
+}
+
+function 監視を停止() {
+  監視の世代++;
+  監視中 = false;
+  記録("監視を停止しました");
+  状態表示("停止中");
+}
+
+async function 確認する(世代) {
+  if (世代 !== 監視の世代) return;
+  let 次の待ち = 確認間隔ミリ秒();
+  try {
+    const 応答 = await fetch(`${API基点}/gifts?slice_id=${次のslice_id}`, {
+      headers: {
+        "Accept": "application/json",
+        "X-Api-Version": "2.0",
+        "Authorization": `Bearer ${トークン()}`,
+      },
+      cache: "no-store",
+    });
+    if (世代 !== 監視の世代) return;
+    if (応答.ok) {
+      取得結果を処理(await 応答.json());
+      状態表示(`監視中（${次の待ち / 1000}秒ごと） 最終確認 ${new Date().toLocaleTimeString()}`);
+    } else {
+      const 本文 = await 応答.json().catch(() => ({}));
+      const コード = 本文?.error?.code;
+      if (応答.status === 401) {
+        次の待ち = 60000;
+        記録("アクセストークンが無効です（期限切れ・貼り間違い）。取り直してください。1分後に再試行します", "エラー");
+        状態表示("監視中（エラー）：アクセストークンが無効");
+      } else if (コード === 2000) {
+        次の待ち = 60000;
+        記録("API の回数制限に達しました。1分待ちます（同じトークンを使う他のツールや、OBS との二重起動が無いか確認）", "エラー");
+      } else {
+        次の待ち = 10000;
+        記録(`API エラー HTTP ${応答.status} code=${コード ?? "-"} ${本文?.error?.message ?? ""}`, "エラー");
+      }
+    }
+  } catch (エラー) {
+    次の待ち = 10000;
+    記録(`通信エラー: ${エラー.message}（10秒後に再試行）`, "エラー");
+  }
+  setTimeout(() => 確認する(世代), 次の待ち);
+}
+
+// ===== 再生 =====
+function 再生を予約(名前) {
+  if (再生待ち.length >= 再生待ちの上限) return;
+  再生待ち.push(名前);
+  if (!再生中) 次を再生();
+}
+
+async function 次を再生() {
+  if (再生待ち.length === 0) { 再生中 = false; return; }
+  const 名前 = 再生待ち.shift();
+  再生中 = true;
+  try {
+    const パス = 鳴らす音を選ぶ(名前);
+    await (パス ? ファイルを再生(パス) : チャイムを再生());
+  } catch (エラー) {
+    記録(`再生できませんでした: ${エラー.message}`, "エラー");
+  }
+  次を再生();
+}
+
+function ファイルを再生(パス) {
+  return new Promise((完了, 失敗) => {
+    const 音 = new Audio(パス);
+    音.volume = 設定.音量;
+    音.onended = 完了;
+    音.onerror = () => 失敗(new Error(`音声ファイルを読めません: ${decodeURIComponent(パス)}`));
+    音.play().catch(失敗);
+  });
+}
+
+// 音声ファイルが無いときの内蔵チャイム（ド・ミ・ソ・ド）
+async function チャイムを再生() {
+  音声コンテキスト ??= new AudioContext();
+  if (音声コンテキスト.state === "suspended") await 音声コンテキスト.resume();
+  const 開始 = 音声コンテキスト.currentTime + 0.05;
+  const 音程 = [523.25, 659.25, 783.99, 1046.5];
+  const 間隔 = 0.12;
+  音程.forEach((周波数, i) => {
+    const 発振 = 音声コンテキスト.createOscillator();
+    const 音量 = 音声コンテキスト.createGain();
+    発振.type = "triangle";
+    発振.frequency.value = 周波数;
+    const t = 開始 + i * 間隔;
+    音量.gain.setValueAtTime(0, t);
+    音量.gain.linearRampToValueAtTime(設定.音量 * 0.5, t + 0.01);
+    音量.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
+    発振.connect(音量).connect(音声コンテキスト.destination);
+    発振.start(t);
+    発振.stop(t + 0.65);
+  });
+  await new Promise(r => setTimeout(r, (音程.length * 間隔 + 0.7) * 1000));
+}
+
+// ===== 設定画面 =====
+function 監視ボタン更新() {
+  document.getElementById("監視切替").textContent = 監視中 ? "監視を停止" : "監視を開始";
+}
+
+function テストする() {
+  if (!設定読み込み済み) { 記録("先に「設定.ini を読み込む」を押してください", "エラー"); return; }
+  const 名前 = 設定.対象アイテム名[0];
+  if (!名前) { 記録("テスト: 設定.ini の「対象アイテム名」が空です", "エラー"); return; }
+  記録(`テスト: ${名前}（テスト） → 音を鳴らす`, "鳴らす");
+  再生を予約(名前);
+}
+
+// 通常のブラウザでは、まず直接読んでみて、読めなければファイルを選んでもらう
+async function iniを読み込むボタン() {
+  try {
+    await 設定を適用(await iniを直接読む());
+  } catch {
+    document.getElementById("ini選択").click();
+  }
+}
+
+// ===== 起動 =====
+if (OBS内) {
+  // OBS では何も表示せず、設定.ini を読んですぐ監視を始める
+  (async () => {
+    try {
+      await 設定を適用(await iniを直接読む());
+    } catch (エラー) {
+      console.error(`設定.ini を読めません（${エラー.message}）。OBS で「ローカルファイル」をオンにして音声通知.html を選んでいるか確認してください`);
+      return;
+    }
+    監視を開始();
+  })();
+} else {
+  document.body.classList.add("設定画面");
+  document.getElementById("画面").hidden = false;
+  設定一覧を表示();
+
+  document.getElementById("ini読み込み").onclick = iniを読み込むボタン;
+  document.getElementById("ini選択").onchange = async 事象 => {
+    const ファイル = 事象.target.files[0];
+    事象.target.value = "";   // 同じファイルをもう一度選んでも読み直せるように
+    if (ファイル) await 設定を適用(文字にする(await ファイル.arrayBuffer()));
+  };
+  document.getElementById("トークン取得").onclick = () => {
+    if (!設定読み込み済み) { 記録("先に「設定.ini を読み込む」を押してください", "エラー"); return; }
+    if (!設定.クライアントID) { 記録("設定.ini の ClientID が空です", "エラー"); return; }
+    window.open(`${API基点}/oauth2/authorize?client_id=${encodeURIComponent(設定.クライアントID)}&response_type=token`, "_blank");
+  };
+  document.getElementById("音を有効化").onclick = async () => {
+    音声コンテキスト ??= new AudioContext();
+    await 音声コンテキスト.resume();
+    記録("音を有効にしました");
+  };
+  document.getElementById("テスト").onclick = テストする;
+  document.getElementById("監視切替").onclick = () => {
+    監視中 ? 監視を停止() : 監視を開始();
+    監視ボタン更新();
+  };
+  記録("設定画面を開きました。まず「設定.ini を読み込む」を押してください（監視は「監視を開始」を押すまで動きません）");
+}
+</script>
+</body>
+</html>
