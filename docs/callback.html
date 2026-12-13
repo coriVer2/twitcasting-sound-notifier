@@ -29,7 +29,12 @@ try { history.replaceState(null, "", location.pathname); } catch {}
 const 結果 = document.getElementById("結果");
 const 表示 = (文, よい) => { 結果.textContent = 文; 結果.className = よい ? "よい" : "わるい"; };
 
-if (!window.opener) {
+if (!window.opener && 値.get("access_token")) {
+  // X・Google でログインすると、そのページの COOP ヘッダでドックとのつながり（opener）が切れる。
+  // ツイキャスへのログインは済んでいるので、もう一度「ログイン」すれば X・Google を通らずに戻れる
+  表示("ツイキャスへのログインは済みました。ただ、途中で X や Google のページを通ったため、ドックとのつながりが切れました。"
+    + "このウィンドウを閉じて、ドックの「ログイン」をもう一度押してください（2回目はすぐ終わります）。", false);
+} else if (!window.opener) {
   表示("このページは、OBS の「音声通知の設定」ドックの「ログイン」から開いてください。", false);
 } else {
   const キャンセル = (値.get("result") ?? 問い.get("result")) === "denied";
