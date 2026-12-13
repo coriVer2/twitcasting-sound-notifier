@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>ツイキャス音声通知：ログイン</title>
+<style>
+  body { margin: 0; padding: 16px; background: #1e1e1e; color: #eee; font-family: sans-serif; font-size: 14px; }
+  .よい { color: #7bff9a; }
+  .わるい { color: #ff7b7b; }
+</style>
+</head>
+<body>
+<p id="結果">処理中…</p>
+<script>
+"use strict";
+// ツイキャスの認可後に戻ってくるページ（GitHub Pages に置く）。
+// 届いた #access_token=…（またはキャンセル・エラー）を、ログインを始めた OBS のドックへ渡して閉じる。
+// トークンは # 以降にあるので、GitHub のサーバーには送られない。
+// 渡す先は http://absolute（OBS がローカルファイルを開くときのオリジン）だけ。他のページには渡さない
+const ドックのオリジン = "http://absolute";
+
+const 値 = new URLSearchParams(location.hash.slice(1));
+const 問い = new URLSearchParams(location.search);
+// アドレスにトークンを残さない（履歴・画面に出さないため）
+try { history.replaceState(null, "", location.pathname); } catch {}
+
+const 結果 = document.getElementById("結果");
+const 表示 = (文, よい) => { 結果.textContent = 文; 結果.className = よい ? "よい" : "わるい"; };
+
+if (!window.opener) {
+  表示("このページは、OBS の「音声通知の設定」ドックの「ログイン」から開いてください。", false);
+} else {
+  const キャンセル = (値.get("result") ?? 問い.get("result")) === "denied";
+  const エラー = 値.get("error") ?? 問い.get("error") ?? (キャンセル ? "キャンセルされました" : null);
+  window.opener.postMessage({
+    種別: "ツイキャス音声通知:ログイン",
+    access_token: 値.get("access_token"),
+    expires_in: 値.get("expires_in"),
+    state: 値.get("state") ?? 問い.get("state"),
+    error: エラー,
+  }, ドックのオリジン);
+  if (エラー || !値.get("access_token")) {
+    表示(`ログインできませんでした（${エラー ?? "トークンがありません"}）。このウィンドウを閉じて、もう一度お試しください。`, false);
+  } else {
+    表示("ドックに渡しました。このウィンドウは自動で閉じます。", true);
+    setTimeout(() => window.close(), 1500);
+  }
+}
+</script>
+</body>
+</html>

@@ -48,19 +48,16 @@
         OBS のメニュー「ドック」→「カスタムブラウザドック」。名前は「音声通知の設定」、URL に次を貼ります。<br>
         <code id="ドックURL"></code> <button data-コピー="ドックURL">コピー</button><br>
         <span class="補足">ドックは OBS の画面の一部で、配信には映りません。設定はこのドックで行い、OBS の中に保存されます。</span></li>
-      <li><b>アプリ登録（初回だけ）</b><br>
-        <a href="https://twitcasting.tv/developer.php" target="_blank">ツイキャスの開発者ページ</a>でアプリを登録し、コールバックURL に次を入れます。<br>
-        <code id="戻り先URL"></code> <button data-コピー="戻り先URL">コピー</button><br>
-        表示された ClientID を、ドックの「ClientID」欄に入れます。<span class="補足">ClientID は人に教えないでください。</span></li>
       <li><b>ログイン（初回と、約180日ごと）</b><br>
-        ドックの「ログイン」を押し、開いたウィンドウでツイキャスにログインして連携を許可します。トークンは自動で入ります。</li>
+        ドックの「ログイン」を押し、開いたウィンドウでツイキャスにログインして連携を許可します。トークンは自動で入ります。<br>
+        <span class="補足">許可のあと、いったん GitHub Pages のページ（<code>coriver2.github.io</code>）に戻り、そこからドックへトークンが渡ります。トークンは GitHub のサーバーには送られません。</span></li>
       <li><b>音を入れる</b><br>
         <code>音声ファイル</code> フォルダに <code>&lt;item_id&gt;_1.mp3</code>、<code>_2.mp3</code>… と1から順に番号を付けて入れます。
         例）コンティニューコイン（item_id は <code>coin</code>）：<code>coin_1.mp3</code>、<code>coin_2.mp3</code>…<br>
         <span class="補足">ファイルが無いアイテムは鳴りません。届いたアイテムの item_id はドックの「記録」に出ます。
           入れたら OBS で配信用のソースの「現在のページのキャッシュを更新」を押します。</span></li>
     </ol>
-    <p class="注意">⚠ このフォルダを移動したら、ドックの URL とコールバックURL を登録し直してください（保存した設定は残ります）。</p>
+    <p class="注意">⚠ このフォルダを移動したら、ドックの URL を登録し直してください（保存した設定は残ります）。</p>
   </section>
 </div>
 
@@ -68,11 +65,6 @@
 <div id="設定画面" class="枠" hidden>
   <section>
     <h2>設定</h2>
-    <div class="入力行">
-      <label for="ClientID">ClientID</label>
-      <input id="ClientID" autocomplete="off" spellcheck="false">
-      <span class="補足">ツイキャスの開発者ページで登録したアプリのもの。人に教えない</span>
-    </div>
     <div class="入力行">
       <span>ログイン</span>
       <div class="横"><button id="ログイン" class="主">ログイン</button><span id="ログイン状態"></span></div>
@@ -105,14 +97,15 @@
   </section>
 </div>
 
-<!-- ログイン後に戻ってきたとき -->
-<div id="ログイン完了" class="枠" hidden><p id="ログイン結果"></p></div>
-
 <script>
 "use strict";
 
 // ===== 定数 =====
 const API基点 = "https://apiv2.twitcasting.tv";
+// ログインに使うアプリ（作者が登録したもの）。ClientID は秘密ではなく、利用者全員で使う（設計判断.md）
+const ClientID = "★ClientID★";
+// 認可後に戻るページ（GitHub Pages）。ここから postMessage でドックへトークンが届く
+const 戻り先のオリジン = "https://coriver2.github.io";
 const 音声フォルダ = "音声ファイル";
 const 音声の最大番号 = 50;
 const 再生待ちの上限 = 20;
@@ -131,17 +124,17 @@ const 鍵 = {
   記録: "ツイキャス音声通知:記録:",
   状態: "ツイキャス音声通知:状態",
   テスト: "ツイキャス音声通知:テスト",
+  // ログインを始めたときに作る値。戻ってきた state と照合する（CSRF 対策）
+  ログインstate: "ツイキャス音声通知:ログインstate",
 };
 const 既定の音量 = 80;
 const 記録の上限 = 200;
 
 // どこで開かれたか
-//   ログイン戻り：ツイキャスの認可後に戻ってきた小窓（#access_token=… / error=…）
-//   ドック　　　：OBS のカスタムブラウザドック（URL の末尾が #設定）
-//   ソース　　　：OBS のブラウザソース（window.obsstudio があり、#設定 でない）
-//   案内　　　　：通常のブラウザ
-const 役割 = /access_token=|error=/.test(location.hash + location.search) ? "ログイン戻り"
-  : decodeURIComponent(location.hash) === "#設定" ? "ドック"
+//   ドック：OBS のカスタムブラウザドック（URL の末尾が #設定）
+//   ソース：OBS のブラウザソース（window.obsstudio があり、#設定 でない）
+//   案内　：通常のブラウザ
+const 役割 = decodeURIComponent(location.hash) === "#設定" ? "ドック"
   : typeof window.obsstudio !== "undefined" ? "ソース"
   : "案内";
 
@@ -169,7 +162,6 @@ function 設定を読む() {
   const 元 = 読む(鍵.設定, {});
   const 音量 = Number(元.音量);
   return {
-    ClientID: String(元.ClientID ?? "").trim(),
     アクセストークン: トークンを取り出す(元.アクセストークン ?? ""),
     有効期限: typeof 元.有効期限 === "number" ? 元.有効期限 : null,
     音量: Number.isFinite(音量) && 元.音量 !== null && 元.音量 !== undefined
@@ -182,7 +174,7 @@ function 設定を書く(変更) {
   書く(鍵.設定, 設定);
 }
 
-// コールバック先のアドレスを丸ごと貼られても、トークン部分だけ取り出す
+// 戻り先のアドレスを丸ごと貼られても、トークン部分だけ取り出す
 function トークンを取り出す(入力) {
   const 文 = String(入力).trim();
   const 一致 = 文.match(/access_token=([^&\s]+)/);
@@ -422,7 +414,6 @@ function ソースの状態を表示() {
 }
 
 function 設定欄を表示() {
-  document.getElementById("ClientID").value = 設定.ClientID;
   document.getElementById("アクセストークン").value = 設定.アクセストークン;
   document.getElementById("音量").value = 設定.音量;
   document.getElementById("音量の値").textContent = 設定.音量;
@@ -449,15 +440,39 @@ async function 音声の有無を表示() {
   document.getElementById("音声の有無").textContent = 行.join(" ／ ");
 }
 
-// 別ウィンドウでツイキャスの認可画面を開く。許可後はコールバックURL（このページ）に戻り、
-// 戻った小窓がトークンを保存する（同じ保存領域なので、ドックとソースにそのまま届く）
+// 別ウィンドウでツイキャスの認可画面を開く。許可後は GitHub Pages の callback.html に戻り、
+// そこから postMessage でトークンが届く（受け取り：ログインの結果を受け取る）。
+// http://absolute へは戻れない：表示中のページがツイキャスのとき OBS はローカルファイルを返さない（設計判断.md）
 function ログインする() {
-  if (!設定.ClientID) { 記録("先に「ClientID」欄を入れてください", "エラー"); return; }
+  if (!ClientID || ClientID.includes("★")) { 記録("ログインに使うアプリ（ClientID）が設定されていません（作者の作業待ち）。当面はトークン欄に手で入れてください", "エラー"); return; }
+  // crypto.randomUUID は安全なオリジン限定で http://absolute では使えないため、getRandomValues で作る
+  const state = [...crypto.getRandomValues(new Uint8Array(16))].map(数 => 数.toString(16).padStart(2, "0")).join("");
+  書く(鍵.ログインstate, state);
   const 窓 = window.open(
-    `${API基点}/oauth2/authorize?client_id=${encodeURIComponent(設定.ClientID)}&response_type=token`,
+    `${API基点}/oauth2/authorize?client_id=${encodeURIComponent(ClientID)}&response_type=token&state=${state}`,
     "ツイキャスにログイン", "popup,width=520,height=760");
   if (!窓) { 記録("ログイン用のウィンドウを開けませんでした", "エラー"); return; }
   記録("ログイン用のウィンドウを開きました。ツイキャスにログインして、連携を許可してください");
+}
+
+// callback.html からの結果。送り元と state を確かめてから保存する（保存すればソースへは storage イベントで届く）
+function ログインの結果を受け取る(事象) {
+  if (事象.origin !== 戻り先のオリジン || 事象.data?.種別 !== "ツイキャス音声通知:ログイン") return;
+  const 結果 = 事象.data;
+  const 待っていたstate = 読む(鍵.ログインstate, null);
+  if (!待っていたstate || 結果.state !== 待っていたstate) {
+    記録("ログインの結果を受け取りましたが、照合用の値（state）が合わないので捨てました。もう一度「ログイン」してください", "エラー");
+    return;
+  }
+  localStorage.removeItem(鍵.ログインstate);
+  if (結果.error || !結果.access_token) {
+    記録(`ログインできませんでした（${結果.error ?? "トークンがありません"}）`, "エラー");
+    return;
+  }
+  const 秒 = Number(結果.expires_in);
+  設定を書く({ アクセストークン: String(結果.access_token).trim(), 有効期限: 秒 > 0 ? Date.now() + 秒 * 1000 : null });
+  設定欄を表示();
+  記録("ログインしました");
 }
 
 function ドックで起動() {
@@ -469,7 +484,6 @@ function ドックで起動() {
   音声の有無を表示();
   setInterval(ソースの状態を表示, 2000);
 
-  document.getElementById("ClientID").addEventListener("change", 事象 => 設定を書く({ ClientID: 事象.target.value.trim() }));
   document.getElementById("アクセストークン").addEventListener("change", 事象 => {
     設定を書く({ アクセストークン: トークンを取り出す(事象.target.value), 有効期限: null });
     設定欄を表示();
@@ -479,6 +493,7 @@ function ドックで起動() {
   });
   document.getElementById("音量").addEventListener("change", 事象 => 設定を書く({ 音量: Number(事象.target.value) }));
   document.getElementById("ログイン").onclick = ログインする;
+  window.addEventListener("message", ログインの結果を受け取る);
   document.getElementById("テスト").onclick = () => {
     const ID = document.getElementById("テストID").value.trim();
     if (!ID) return;
@@ -493,30 +508,6 @@ function ドックで起動() {
   });
 }
 
-// ===== ログイン後に戻ってきた小窓 =====
-function ログイン戻りで起動() {
-  document.body.classList.add("画面");
-  document.getElementById("ログイン完了").hidden = false;
-  const 値 = new URLSearchParams(location.hash.slice(1));
-  const エラー = 値.get("error") ?? new URLSearchParams(location.search).get("error");
-  // アドレスにトークンを残さない。OBS のパスは //tmp/… のように // で始まり、
-  // location.pathname を渡すと別ホスト扱いで例外になるので、# より前を丸ごと渡す
-  try { history.replaceState(null, "", location.href.split("#")[0]); } catch {}
-  const 結果 = document.getElementById("ログイン結果");
-  if (エラー || !値.get("access_token")) {
-    結果.textContent = `ログインできませんでした（${エラー ?? "トークンがありません"}）。このウィンドウを閉じて、もう一度お試しください。`;
-    結果.className = "わるい";
-    記録(`ログインできませんでした（${エラー ?? "トークンがありません"}）`, "エラー");
-    return;
-  }
-  const 秒 = Number(値.get("expires_in"));
-  設定を書く({ アクセストークン: 値.get("access_token"), 有効期限: 秒 > 0 ? Date.now() + 秒 * 1000 : null });
-  記録("ログインしました");
-  結果.textContent = "ログインしました。このウィンドウは自動で閉じます。";
-  結果.className = "よい";
-  setTimeout(() => window.close(), 1500);
-}
-
 // ===== 通常のブラウザ：OBS への登録の案内 =====
 // OBS はローカルファイルを http://absolute/<パス> として開く（Linux 版 OBS 33 で確認）。
 // ドックも同じ形の URL にすると、ソースと保存領域を共有できる
@@ -529,7 +520,6 @@ function 案内で起動() {
   document.body.classList.add("画面");
   document.getElementById("案内").hidden = false;
   document.getElementById("ドックURL").textContent = `${OBS用のURL()}#設定`;
-  document.getElementById("戻り先URL").textContent = OBS用のURL();
   for (const ボタン of document.querySelectorAll("[data-コピー]")) {
     ボタン.onclick = async () => {
       await navigator.clipboard.writeText(document.getElementById(ボタン.dataset.コピー).textContent);
@@ -539,7 +529,7 @@ function 案内で起動() {
   }
 }
 
-({ ソース: ソースで起動, ドック: ドックで起動, ログイン戻り: ログイン戻りで起動, 案内: 案内で起動 })[役割]();
+({ ソース: ソースで起動, ドック: ドックで起動, 案内: 案内で起動 })[役割]();
 </script>
 </body>
 </html>
