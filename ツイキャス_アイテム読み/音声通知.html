@@ -381,16 +381,7 @@ function 設定欄を作る() {
       入力.addEventListener("input", () => { 値表示.textContent = 入力.value; });
       入れ物.append(値表示);
     }
-    if (項目.種類 === "秘密") {
-      const 切替 = document.createElement("button");
-      切替.type = "button";
-      切替.textContent = "表示";
-      切替.onclick = () => {
-        入力.type = 入力.type === "password" ? "text" : "password";
-        切替.textContent = 入力.type === "password" ? "表示" : "隠す";
-      };
-      入れ物.append(切替);
-    }
+    // 秘密の項目は表示に切り替えられないようにする（画面が配信に映っても見えないように）
     const 説明 = document.createElement("span");
     説明.className = "補足";
     説明.textContent = 項目.説明;
