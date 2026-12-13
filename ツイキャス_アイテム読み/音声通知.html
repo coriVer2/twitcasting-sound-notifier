@@ -54,6 +54,7 @@
       <li><b>音を入れる</b><br>
         <code>音声ファイル</code> フォルダに <code>&lt;item_id&gt;_1.mp3</code>、<code>_2.mp3</code>… と1から順に番号を付けて入れます。
         例）コンティニューコイン（item_id は <code>coin</code>）：<code>coin_1.mp3</code>、<code>coin_2.mp3</code>…<br>
+        　　コンティニューコイン爆＝5枚（item_id は <code>coin_baku5</code>）：<code>coin_baku5_1.mp3</code>…<br>
         <span class="補足">ファイルが無いアイテムは鳴りません。届いたアイテムの item_id はドックの「記録」に出ます。
           入れたら OBS で配信用のソースの「現在のページのキャッシュを更新」を押します。</span></li>
     </ol>
@@ -114,7 +115,7 @@ const 確認間隔ミリ秒 = 3000;
 // ソースが止まったとみなすまでの時間（状態は確認のたびに書くので、確認間隔の数倍）
 const ソース停止とみなす秒 = 15;
 // ドックで最初から音声ファイルの有無を見せるアイテム（item_id → 表示名）
-const 主なアイテム = new Map([["coin", "コンティニューコイン"]]);
+const 主なアイテム = new Map([["coin", "コンティニューコイン"], ["coin_baku5", "コンティニューコイン爆（5枚）"]]);
 
 // OBS の中では、ドックもソースも同じ http://absolute の保存領域（localStorage）を使う。
 // 他のツールのローカルファイルとも共有されうるので、鍵に名前を付ける
