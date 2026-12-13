@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>ツイキャス音声通知：ログイン</title>
+<style>
+  body { margin: 0; padding: 24px; background: #1e1e1e; color: #eee; font-family: sans-serif; font-size: 14px; line-height: 1.7; }
+  .注意 { color: #ffcf6b; }
+  .エラー { color: #ff7b7b; }
+  button { padding: 6px 12px; font-size: 14px; cursor: pointer; }
+</style>
+</head>
+<body>
+<p id="文">処理しています…</p>
+<p id="予備" hidden>
+  <button id="コピー">トークンをコピー</button>
+  <span class="注意">コピーしたら、音声通知.html の「アクセストークン」欄に貼ってください。トークンは人に見せないでください。</span>
+</p>
+<script>
+"use strict";
+// ツイキャスのログイン（Implicit）の戻り先。アドレスの #access_token=… を、このページを開いた
+// 音声通知.html（ファイルとして開くので宛先のオリジンを指定できない）へ渡して閉じる。
+// トークンは # の後ろにあるのでサーバへは送られない。このページはどこにも保存しない
+const 文 = document.getElementById("文");
+const 値 = new URLSearchParams(location.hash.slice(1));
+history.replaceState(null, "", location.pathname);   // 履歴にトークンを残さない
+
+const 中身 = {
+  種類: "ツイキャスログイン",
+  access_token: 値.get("access_token") ?? "",
+  expires_in: Number(値.get("expires_in")) || null,
+  state: 値.get("state") ?? new URLSearchParams(location.search).get("state") ?? "",
+  エラー: 値.get("error") ?? new URLSearchParams(location.search).get("error") ?? "",
+};
+
+if (!中身.access_token && !中身.エラー) {
+  文.textContent = "ログインの結果がありません。音声通知.html の「ログイン」ボタンから開いてください。";
+  文.className = "エラー";
+} else if (window.opener && !window.opener.closed) {
+  window.opener.postMessage(中身, "*");
+  文.textContent = 中身.エラー
+    ? `ログインできませんでした（${中身.エラー}）。このウィンドウを閉じて、もう一度お試しください。`
+    : "ログインしました。このウィンドウは自動で閉じます。";
+  if (!中身.エラー) setTimeout(() => window.close(), 1500);
+} else if (中身.エラー) {
+  文.textContent = `ログインできませんでした（${中身.エラー}）。`;
+  文.className = "エラー";
+} else {
+  // 元の画面とのつながりが切れたとき（元の画面を閉じた等）は、コピーして貼ってもらう
+  文.textContent = "ログインしました。ただし元の画面（音声通知.html）にトークンを渡せませんでした。";
+  document.getElementById("予備").hidden = false;
+  document.getElementById("コピー").onclick = async () => {
+    await navigator.clipboard.writeText(中身.access_token);
+    document.getElementById("コピー").textContent = "コピーしました";
+  };
+}
+</script>
+</body>
+</html>
