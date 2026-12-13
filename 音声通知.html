@@ -5,27 +5,101 @@
 <title>ツイキャス音声通知</title>
 <style>
   html, body { margin: 0; background: transparent; font-family: sans-serif; }
-  body.確認用 { background: #1e1e1e; color: #eee; padding: 16px; }
-  #確認用画面 h1 { font-size: 18px; margin: 0 0 8px; }
-  #確認用画面 p { margin: 4px 0; font-size: 13px; color: #aaa; }
-  #確認用画面 button { margin: 8px 8px 8px 0; padding: 6px 12px; font-size: 14px; }
-  #状態 { margin: 8px 0; padding: 6px 10px; background: #333; border-radius: 4px; }
-  #記録 { font-family: monospace; font-size: 13px; padding-left: 20px; }
+  body.設定画面 { background: #1e1e1e; color: #eee; padding: 16px; font-size: 14px; }
+  #画面 { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(360px, 1.2fr); gap: 20px; max-width: 1200px; margin: 0 auto; }
+  @media (max-width: 760px) { #画面 { grid-template-columns: 1fr; } }
+  h1 { font-size: 20px; margin: 0 0 12px; grid-column: 1 / -1; }
+  h2 { font-size: 15px; margin: 0 0 8px; padding-bottom: 4px; border-bottom: 1px solid #444; }
+  section { background: #2a2a2a; border-radius: 6px; padding: 12px 14px; margin-bottom: 14px; }
+  ol.手順 { padding-left: 20px; margin: 0; line-height: 1.7; }
+  ol.手順 li { margin-bottom: 6px; }
+  .注意 { color: #ffcf6b; }
+  .補足 { color: #aaa; font-size: 12px; }
+  code { background: #111; padding: 1px 4px; border-radius: 3px; }
+  a { color: #7bb8ff; }
+  label { display: grid; grid-template-columns: 9em 1fr; align-items: center; gap: 8px; margin: 6px 0; }
+  input[type=text], input[type=password], input[type=number] { width: 100%; box-sizing: border-box; padding: 5px 6px; background: #111; color: #eee; border: 1px solid #555; border-radius: 3px; }
+  .行 { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  button { padding: 6px 12px; font-size: 14px; cursor: pointer; }
+  button.主 { background: #2f6fd6; color: #fff; border: none; border-radius: 3px; }
+  #状態 { margin: 8px 0; padding: 6px 10px; background: #111; border-radius: 4px; }
+  #記録 { font-family: monospace; font-size: 12px; padding-left: 20px; max-height: 260px; overflow-y: auto; margin: 0; }
   #記録 li.エラー { color: #ff7b7b; }
   #記録 li.鳴らす { color: #7bff9a; }
+  #OBS用URL表示 { width: 100%; box-sizing: border-box; height: 60px; background: #111; color: #eee; font-size: 11px; }
 </style>
-<script src="設定.js"></script>
-<script src="トークン.js"></script>
 </head>
 <body>
-<div id="確認用画面" hidden>
-  <h1>ツイキャス音声通知（確認用画面）</h1>
-  <p>通常のブラウザで開いたときだけ表示されます。OBS のブラウザソースでは何も表示されません。</p>
-  <p>ブラウザは操作するまで音を出さないので、最初に「音を有効にする」を押してください（OBS では不要）。</p>
-  <button id="音を有効化">音を有効にする</button>
-  <button id="テスト">テスト：コンティニューコインを受け取ったことにする</button>
-  <div id="状態">起動中…</div>
-  <ol id="記録" reversed></ol>
+<div id="画面" hidden>
+  <h1>ツイキャス音声通知</h1>
+
+  <!-- 左：使い方 -->
+  <div>
+    <section>
+      <h2>使い方</h2>
+      <ol class="手順">
+        <li><b>アプリ登録（初回だけ）</b><br>
+          <a href="https://twitcasting.tv/developer.php" target="_blank">ツイキャスの開発者ページ</a>でアプリを登録します。
+          コールバックURLは <code>http://localhost/</code> にします。
+          表示された ClientID を右の「ClientID」欄に入れます。</li>
+        <li><b>トークン取得（初回と、約180日ごと）</b><br>
+          「トークンを取得」を押して連携を許可します。
+          <code>http://localhost/#access_token=…</code> に移動します（「接続できません」と出ますが問題ありません）。
+          そのアドレス欄の中身を<b>丸ごと</b>コピーして「アクセストークン」欄に貼ります（トークン部分だけ自動で取り出します）。</li>
+        <li><b>音の確認</b><br>
+          「音を有効にする」→「テスト」で音が鳴るか確かめます。
+          音声ファイルを使うときは、この HTML と同じフォルダに置いてファイル名を書きます（空なら内蔵チャイム）。</li>
+        <li><b>接続の確認</b><br>
+          「監視を開始」を押して、状態が「監視中」になれば接続できています。
+          確かめたら<b>「監視を停止」</b>してください（OBS と両方で鳴ってしまうため）。</li>
+        <li><b>OBS に入れる</b><br>
+          「OBS用URLをコピー」を押します → OBS でソースの「＋」→「ブラウザ」。<br>
+          ・「ローカルファイル」は<b>オフ</b>にして、URL 欄にコピーしたものを貼る<br>
+          ・幅・高さは小さくてよい（何も表示されません）<br>
+          ・「OBSで音声を制御する」を<b>オン</b>（配信に音が乗ります）<br>
+          ・「表示されていないときにソースをシャットダウン」は<b>オフ</b><br>
+          ・配信で使う全シーンに入れる（2つ目以降は「既存のものを追加」）</li>
+        <li><b>設定を変えたとき</b><br>
+          もう一度「OBS用URLをコピー」して、OBS のソースのプロパティで URL を貼り替えます。</li>
+      </ol>
+      <p class="注意">⚠ OBS用URLにはアクセストークンが入っています。配信画面に映したり、人に送ったりしないでください。</p>
+      <p class="補足">鳴る条件：アイテム名に「対象アイテム名」のどれかを含む、または item_id が「対象アイテムID」のどれかと一致。
+        起動前に届いていた分と、同じアイテムの2回目は鳴りません。</p>
+    </section>
+  </div>
+
+  <!-- 右：設定・操作・記録 -->
+  <div>
+    <section>
+      <h2>設定</h2>
+      <label>ClientID
+        <span class="行"><input type="text" id="入力_クライアントID" style="flex:1"><button id="トークン取得">トークンを取得</button></span></label>
+      <label>アクセストークン <input type="password" id="入力_アクセストークン" placeholder="アドレス欄を丸ごと貼ってもよい"></label>
+      <label>対象アイテム名 <input type="text" id="入力_対象アイテム名" placeholder="カンマ区切り"></label>
+      <label>対象アイテムID <input type="text" id="入力_対象アイテムID" placeholder="カンマ区切り（分かったら）"></label>
+      <label>音声ファイル <input type="text" id="入力_音声ファイル" placeholder="例：coin.mp3（空なら内蔵チャイム）"></label>
+      <label>音量 <span class="行"><input type="range" id="入力_音量" min="0" max="100" style="flex:1"><span id="音量表示"></span></span></label>
+      <label>確認間隔（秒） <input type="number" id="入力_確認間隔秒" min="1" max="9" step="1"></label>
+      <p class="補足">入力した内容はこのブラウザに自動保存されます。</p>
+    </section>
+
+    <section>
+      <h2>操作</h2>
+      <div class="行">
+        <button id="音を有効化">音を有効にする</button>
+        <button id="テスト">テスト</button>
+        <button id="監視切替" class="主">監視を開始</button>
+        <button id="URLコピー">OBS用URLをコピー</button>
+      </div>
+      <textarea id="OBS用URL表示" readonly hidden></textarea>
+      <div id="状態">停止中</div>
+    </section>
+
+    <section>
+      <h2>記録（届いたアイテムはすべてここに出ます）</h2>
+      <ol id="記録" reversed></ol>
+    </section>
+  </div>
 </div>
 
 <script>
@@ -33,20 +107,74 @@
 
 // ===== 定数・状態 =====
 const API基点 = "https://apiv2.twitcasting.tv";
+const 保存キー = "ツイキャス音声通知";
 // OBS のブラウザソースでは window.obsstudio が用意される
 const OBS内 = typeof window.obsstudio !== "undefined";
-// API の取得範囲（直近約10秒）を超えないよう 9 秒で頭打ち。下限は回数制限（60回/60秒）から 1 秒
-const 確認間隔 = Math.min(Math.max(Number(設定.確認間隔ミリ秒) || 3000, 1000), 9000);
 const 再生待ちの上限 = 20;
-// トークン.js が無くても止まらないようにする
-const トークン = typeof アクセストークン === "string" ? アクセストークン.trim() : "";
+const 既定設定 = {
+  クライアントID: "",
+  アクセストークン: "",
+  対象アイテム名: ["コンティニュー"],
+  対象アイテムID: [],
+  音声ファイル: "",
+  音量: 0.8,
+  確認間隔秒: 3,
+};
 
+let 設定 = 設定を読み込む();
+let 監視の世代 = 0;   // 停止・再開で古い確認ループを止めるための番号
+let 監視中 = false;
 let 次のslice_id = -1;
 let 初回 = true;
 const 処理済みID = new Set();
 let 再生待ち件数 = 0;
 let 再生中 = false;
 let 音声コンテキスト = null;
+
+// ===== 設定の読み書き =====
+// 優先順：URL の #s=…（OBS用URL）→ このブラウザの保存内容 → 既定値
+function 設定を読み込む() {
+  return { ...既定設定, ...(ハッシュから読む() ?? 保存済みを読む() ?? {}) };
+}
+
+function ハッシュから読む() {
+  const 一致 = location.hash.match(/^#s=(.+)$/);
+  if (!一致) return null;
+  try { return JSON.parse(decodeURIComponent(一致[1])); } catch { return null; }
+}
+
+function 保存済みを読む() {
+  if (OBS内) return null;
+  try { return JSON.parse(localStorage.getItem(保存キー) ?? "null"); } catch { return null; }
+}
+
+function 保存する() {
+  try { localStorage.setItem(保存キー, JSON.stringify(設定)); } catch { /* 保存できない環境でも動作は続ける */ }
+}
+
+function OBS用URL() {
+  return location.href.split("#")[0] + "#s=" + encodeURIComponent(JSON.stringify(設定));
+}
+
+// API の取得範囲（直近約10秒）を超えないよう 9 秒で頭打ち。下限は回数制限（60回/60秒）から 1 秒
+function 確認間隔ミリ秒() {
+  return Math.min(Math.max(Math.round(Number(設定.確認間隔秒)) || 3, 1), 9) * 1000;
+}
+
+function トークン() {
+  return String(設定.アクセストークン ?? "").trim();
+}
+
+// コールバック先のアドレスを丸ごと貼られても、トークン部分だけ取り出す
+function トークンを取り出す(入力) {
+  const 文 = String(入力).trim();
+  const 一致 = 文.match(/access_token=([^&\s]+)/);
+  return 一致 ? decodeURIComponent(一致[1]) : 文;
+}
+
+function 一覧に分ける(文) {
+  return String(文).split(/[,、，]/).map(語 => 語.trim()).filter(Boolean);
+}
 
 // ===== 表示 =====
 function 記録(文, 種別 = "情報") {
@@ -97,31 +225,55 @@ function 取得結果を処理(応答) {
   }
 }
 
-// ===== 取得 =====
-async function 確認する() {
-  let 次の待ち = 確認間隔;
+// ===== 監視 =====
+function 監視を開始() {
+  if (!トークン()) {
+    記録("アクセストークンが空です。監視を始められません", "エラー");
+    状態表示("停止中：アクセストークン未設定");
+    return false;
+  }
+  監視の世代++;
+  監視中 = true;
+  初回 = true;
+  次のslice_id = -1;
+  記録(`監視を始めます（${確認間隔ミリ秒() / 1000}秒ごと）`);
+  確認する(監視の世代);
+  return true;
+}
+
+function 監視を停止() {
+  監視の世代++;
+  監視中 = false;
+  記録("監視を停止しました");
+  状態表示("停止中");
+}
+
+async function 確認する(世代) {
+  if (世代 !== 監視の世代) return;
+  let 次の待ち = 確認間隔ミリ秒();
   try {
     const 応答 = await fetch(`${API基点}/gifts?slice_id=${次のslice_id}`, {
       headers: {
         "Accept": "application/json",
         "X-Api-Version": "2.0",
-        "Authorization": `Bearer ${トークン}`,
+        "Authorization": `Bearer ${トークン()}`,
       },
       cache: "no-store",
     });
+    if (世代 !== 監視の世代) return;
     if (応答.ok) {
       取得結果を処理(await 応答.json());
-      状態表示(`監視中（${確認間隔 / 1000}秒ごと） 最終確認 ${new Date().toLocaleTimeString()}`);
+      状態表示(`監視中（${次の待ち / 1000}秒ごと） 最終確認 ${new Date().toLocaleTimeString()}`);
     } else {
       const 本文 = await 応答.json().catch(() => ({}));
       const コード = 本文?.error?.code;
       if (応答.status === 401) {
         次の待ち = 60000;
-        記録("アクセストークンが無効です（期限切れ・入力ミス）。トークン.js を確認してください。1分後に再試行します", "エラー");
-        状態表示("停止中：アクセストークンが無効");
+        記録("アクセストークンが無効です（期限切れ・貼り間違い）。取り直してください。1分後に再試行します", "エラー");
+        状態表示("監視中（エラー）：アクセストークンが無効");
       } else if (コード === 2000) {
         次の待ち = 60000;
-        記録("API の回数制限に達しました。1分待ちます（同じトークンを使う他のツールが無いか確認）", "エラー");
+        記録("API の回数制限に達しました。1分待ちます（同じトークンを使う他のツールや、OBS との二重起動が無いか確認）", "エラー");
       } else {
         次の待ち = 10000;
         記録(`API エラー HTTP ${応答.status} code=${コード ?? "-"} ${本文?.error?.message ?? ""}`, "エラー");
@@ -131,7 +283,7 @@ async function 確認する() {
     次の待ち = 10000;
     記録(`通信エラー: ${エラー.message}（10秒後に再試行）`, "エラー");
   }
-  setTimeout(確認する, 次の待ち);
+  setTimeout(() => 確認する(世代), 次の待ち);
 }
 
 // ===== 再生 =====
@@ -186,38 +338,100 @@ async function チャイムを再生() {
   await new Promise(r => setTimeout(r, (音程.length * 間隔 + 0.7) * 1000));
 }
 
-// ===== 確認用画面のボタン =====
-function テストする() {
-  const 疑似 = {
-    id: -Date.now(), item_id: "test", item_name: "コンティニューコイン（テスト）", item_mp: 0,
-    user_name: "テスト", user_screen_id: "test",
+// ===== 設定画面 =====
+function 入力欄(名前) { return document.getElementById(`入力_${名前}`); }
+
+function フォームに反映() {
+  入力欄("クライアントID").value = 設定.クライアントID;
+  入力欄("アクセストークン").value = 設定.アクセストークン;
+  入力欄("対象アイテム名").value = 設定.対象アイテム名.join(", ");
+  入力欄("対象アイテムID").value = 設定.対象アイテムID.join(", ");
+  入力欄("音声ファイル").value = 設定.音声ファイル;
+  入力欄("音量").value = Math.round(設定.音量 * 100);
+  入力欄("確認間隔秒").value = 設定.確認間隔秒;
+  document.getElementById("音量表示").textContent = `${Math.round(設定.音量 * 100)}%`;
+}
+
+function フォームから読む() {
+  const 取り出し後 = トークンを取り出す(入力欄("アクセストークン").value);
+  if (取り出し後 !== 入力欄("アクセストークン").value) 入力欄("アクセストークン").value = 取り出し後;
+  設定 = {
+    クライアントID: 入力欄("クライアントID").value.trim(),
+    アクセストークン: 取り出し後,
+    対象アイテム名: 一覧に分ける(入力欄("対象アイテム名").value),
+    対象アイテムID: 一覧に分ける(入力欄("対象アイテムID").value),
+    音声ファイル: 入力欄("音声ファイル").value.trim(),
+    音量: Number(入力欄("音量").value) / 100,
+    確認間隔秒: Number(入力欄("確認間隔秒").value) || 3,
   };
+  document.getElementById("音量表示").textContent = `${Math.round(設定.音量 * 100)}%`;
+  document.getElementById("OBS用URL表示").hidden = true;
+  保存する();
+}
+
+function 監視ボタン更新() {
+  document.getElementById("監視切替").textContent = 監視中 ? "監視を停止" : "監視を開始";
+}
+
+function テストする() {
+  const 疑似 = { item_id: "test", item_name: "コンティニューコイン（テスト）" };
   if (対象か(疑似)) {
     記録(`テスト: ${疑似.item_name} → 音を鳴らす`, "鳴らす");
     再生を予約();
   } else {
-    記録("テスト: 設定.js の対象アイテム名に合わないため鳴りません", "エラー");
+    記録("テスト: 「対象アイテム名」に「コンティニュー」が含まれていないため鳴りません", "エラー");
+  }
+}
+
+async function URLをコピー() {
+  if (!トークン()) 記録("アクセストークンが空のままです。OBS で動かすにはトークンが必要です", "エラー");
+  if (location.protocol !== "file:") 記録("この画面はファイルとして直接開いていません。OBS用URLは HTML ファイルを直接開いた状態でコピーしてください", "エラー");
+  const URL文 = OBS用URL();
+  try {
+    await navigator.clipboard.writeText(URL文);
+    記録("OBS用URLをコピーしました。OBS のブラウザソースの URL 欄に貼ってください");
+  } catch {
+    // クリップボードが使えない環境では、選択状態で表示して手でコピーしてもらう
+    const 欄 = document.getElementById("OBS用URL表示");
+    欄.value = URL文;
+    欄.hidden = false;
+    欄.select();
+    記録("自動でコピーできませんでした。下に出た URL を Ctrl+C でコピーしてください", "エラー");
   }
 }
 
 // ===== 起動 =====
-if (!OBS内) {
-  document.body.classList.add("確認用");
-  document.getElementById("確認用画面").hidden = false;
+if (OBS内) {
+  // OBS では何も表示せず、すぐ監視を始める
+  if (!監視を開始()) console.error("OBS用URLにアクセストークンが含まれていません");
+} else {
+  document.body.classList.add("設定画面");
+  document.getElementById("画面").hidden = false;
+  // OBS用URLで開いたときは、その内容をこのブラウザに保存してアドレス欄から消す
+  // （残すと、再読み込みのたびに古いハッシュが画面での変更を上書きしてしまう）
+  if (ハッシュから読む()) {
+    保存する();
+    history.replaceState(null, "", location.pathname + location.search);
+  }
+  フォームに反映();
+  document.querySelectorAll("[id^=入力_]").forEach(欄 => 欄.addEventListener("input", フォームから読む));
+
+  document.getElementById("トークン取得").onclick = () => {
+    if (!設定.クライアントID) { 記録("先に ClientID を入れてください", "エラー"); return; }
+    window.open(`${API基点}/oauth2/authorize?client_id=${encodeURIComponent(設定.クライアントID)}&response_type=token`, "_blank");
+  };
   document.getElementById("音を有効化").onclick = async () => {
     音声コンテキスト ??= new AudioContext();
     await 音声コンテキスト.resume();
     記録("音を有効にしました");
   };
   document.getElementById("テスト").onclick = テストする;
-}
-
-if (!トークン) {
-  記録("トークン.js の アクセストークン が空です（ファイルが無い場合も含む）。監視は始めません（テストボタンは使えます）", "エラー");
-  状態表示("停止中：アクセストークン未設定");
-} else {
-  記録(`監視を始めます（${確認間隔 / 1000}秒ごと）`);
-  確認する();
+  document.getElementById("監視切替").onclick = () => {
+    監視中 ? 監視を停止() : 監視を開始();
+    監視ボタン更新();
+  };
+  document.getElementById("URLコピー").onclick = URLをコピー;
+  記録("設定画面を開きました（監視は「監視を開始」を押すまで動きません）");
 }
 </script>
 </body>
