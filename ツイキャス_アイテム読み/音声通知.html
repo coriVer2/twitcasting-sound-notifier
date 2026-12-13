@@ -29,7 +29,6 @@
   table.設定一覧 { border-collapse: collapse; width: 100%; }
   table.設定一覧 th { text-align: left; font-weight: normal; color: #aaa; width: 9em; padding: 3px 6px 3px 0; vertical-align: top; }
   table.設定一覧 td { padding: 3px 0; word-break: break-all; }
-  #ini選択 { display: none; }
 </style>
 </head>
 <body>
@@ -41,23 +40,24 @@
     <section>
       <h2>使い方</h2>
       <ol class="手順">
-        <li><b>設定.ini を開く</b><br>
-          このページと同じフォルダの <code>設定.ini</code> を右クリック →「プログラムから開く」→「メモ帳」。
-          書き換えたら<b>上書き保存</b>します。</li>
+        <li><b>設定.js を開く</b><br>
+          このページと同じフォルダの <code>設定.js</code> を右クリック →「プログラムから開く」→「メモ帳」。
+          <code>" "</code> の間を書き換えて<b>上書き保存</b>します。<br>
+          <span class="補足">ダブルクリックでは開かないでください（Windows が実行しようとします）。<code>"</code> と <code>,</code> を消すと読めなくなります。</span></li>
         <li><b>アプリ登録（初回だけ）</b><br>
           <a href="https://twitcasting.tv/developer.php" target="_blank">ツイキャスの開発者ページ</a>でアプリを登録します。
           コールバックURLは <code>http://localhost/</code> にします。
-          表示された ClientID を設定.ini の <code>ClientID =</code> の後ろに書きます。</li>
+          表示された ClientID を設定.js の <code>ClientID: ""</code> の <code>" "</code> の間に書きます。</li>
         <li><b>トークン取得（初回と、約180日ごと）</b><br>
-          右の「設定.ini を読み込む」→「トークンを取得」を押して連携を許可します。
+          右の「設定を読み直す」→「トークンを取得」を押して連携を許可します。
           <code>http://localhost/#access_token=…</code> に移動します（「接続できません」と出ますが問題ありません）。
-          そのアドレス欄の中身を<b>丸ごと</b>コピーして、設定.ini の <code>アクセストークン =</code> の後ろに貼ります。</li>
+          そのアドレス欄の中身を<b>丸ごと</b>コピーして、設定.js の <code>アクセストークン: ""</code> の <code>" "</code> の間に貼ります。</li>
         <li><b>音を入れる</b><br>
           <code>音声ファイル</code> フォルダに <code>コンティニュー_1.mp3</code>、<code>コンティニュー_2.mp3</code>… と
           <b>1から順に番号を付けて</b>入れます。届くたびにこの中からランダムに1つ鳴ります（1つも無ければ内蔵チャイム）。<br>
-          <span class="補足">「コンティニュー」の部分は設定.ini の「対象アイテム名」と同じ名前にします。番号が抜けると、その先は使われません。</span></li>
+          <span class="補足">「コンティニュー」の部分は設定.js の「対象アイテム名」と同じ名前にします。番号が抜けると、その先は使われません。</span></li>
         <li><b>確認</b><br>
-          「設定.ini を読み込む」→「音を有効にする」→「テスト」で音が鳴るか確かめます。
+          「設定を読み直す」→「音を有効にする」→「テスト」で音が鳴るか確かめます。
           「監視を開始」で状態が「監視中」になれば接続できています。確かめたら<b>「監視を停止」</b>してください（OBS と両方で鳴ってしまうため）。</li>
         <li><b>OBS に入れる</b><br>
           OBS でソースの「＋」→「ブラウザ」。<br>
@@ -67,9 +67,9 @@
           ・「表示されていないときにソースをシャットダウン」は<b>オフ</b><br>
           ・配信で使う全シーンに入れる（2つ目以降は「既存のものを追加」）</li>
         <li><b>設定や音を変えたとき</b><br>
-          設定.ini を上書き保存（音は差し替え）→ OBS でソースのプロパティを開き「現在のページのキャッシュを更新」を押します。</li>
+          設定.js を上書き保存（音は差し替え）→ OBS でソースのプロパティを開き「現在のページのキャッシュを更新」を押します。</li>
       </ol>
-      <p class="注意">⚠ 設定.ini にはアクセストークンが入ります。配信画面に映したり、人に送ったりしないでください。</p>
+      <p class="注意">⚠ 設定.js にはアクセストークンが入ります。配信画面に映したり、人に送ったりしないでください。</p>
       <p class="補足">鳴る条件：アイテム名に「対象アイテム名」のどれかを含む、または item_id が「対象アイテムID」のどれかと一致。
         起動前に届いていた分と、同じアイテムの2回目は鳴りません。item_id で一致したときは、先頭の対象アイテム名の音を使います。</p>
     </section>
@@ -78,13 +78,12 @@
   <!-- 右：設定・操作・記録 -->
   <div>
     <section>
-      <h2>設定（設定.ini の内容）</h2>
+      <h2>設定（設定.js の内容）</h2>
       <div class="行">
-        <button id="ini読み込み" class="主">設定.ini を読み込む</button>
+        <button id="設定読み直し" class="主">設定を読み直す</button>
         <button id="トークン取得">トークンを取得</button>
-        <input type="file" id="ini選択" accept=".ini,text/plain">
       </div>
-      <p class="補足">ボタンを押したら、このフォルダの「設定.ini」を選んでください。設定.ini を書き換えたら、もう一度読み込みます。</p>
+      <p class="補足">設定.js はこの画面を開いたときに読み込みます。書き換えたら「設定を読み直す」を押してください（監視は止まります）。</p>
       <table class="設定一覧" id="設定一覧"></table>
     </section>
 
@@ -106,11 +105,20 @@
 </div>
 
 <script>
+// 設定.js の書き間違い（文法エラー）を拾っておき、本体で知らせる
+var 設定jsのエラー = null;
+window.addEventListener("error", 事象 => {
+  if (!設定jsのエラー && decodeURIComponent(String(事象.filename)).endsWith("/設定.js")) {
+    設定jsのエラー = `${事象.lineno}行目付近：${事象.message}`;
+  }
+});
+</script>
+<script src="設定.js" onerror="設定jsのエラー = 'ファイルが見つかりません'"></script>
+<script>
 "use strict";
 
 // ===== 定数・状態 =====
 const API基点 = "https://apiv2.twitcasting.tv";
-const 設定ファイル = "設定.ini";
 const 音声フォルダ = "音声ファイル";
 const 音声の最大番号 = 50;
 // OBS のブラウザソースでは window.obsstudio が用意される
@@ -124,15 +132,8 @@ const 既定設定 = {
   音量: 0.8,
   確認間隔秒: 3,
 };
-// 設定.ini のキー → 設定の項目
-const iniのキー = {
-  "ClientID": "クライアントID",
-  "アクセストークン": "アクセストークン",
-  "対象アイテム名": "対象アイテム名",
-  "対象アイテムID": "対象アイテムID",
-  "音量": "音量",
-  "確認間隔": "確認間隔秒",
-};
+// 設定.js に書ける項目
+const 設定jsの項目 = ["ClientID", "アクセストークン", "対象アイテム名", "対象アイテムID", "音量", "確認間隔"];
 
 let 設定 = { ...既定設定 };
 let 設定読み込み済み = false;
@@ -147,63 +148,48 @@ const 再生待ち = [];
 let 再生中 = false;
 let 音声コンテキスト = null;
 
-// ===== 設定.ini の読み込み =====
-// メモ帳の保存形式の違いに備え、UTF-8 で読めなければ Shift_JIS として読む
-function 文字にする(バイト列) {
-  try { return new TextDecoder("utf-8", { fatal: true }).decode(バイト列); }
-  catch { return new TextDecoder("shift_jis").decode(バイト列); }
-}
-
-function iniを解釈(本文) {
+// ===== 設定.js の読み込み =====
+// 設定.js は <script> で読み込み済み（音声通知の設定 という変数に入る）。
+// 書き間違いを減らすため、数字は全角・文字列でも、一覧は配列でも受け付ける
+function 設定jsを解釈(元) {
   const 結果 = { ...既定設定 };
-  for (const 生の行 of 本文.split(/\r?\n/)) {
-    const 行 = 生の行.trim();
-    if (!行 || 行.startsWith(";") || 行.startsWith("#") || 行.startsWith("[")) continue;
-    const 位置 = 行.search(/[=＝]/);
-    if (位置 < 0) { 記録(`設定.ini の読めない行を飛ばしました: ${行}`, "エラー"); continue; }
-    const キー = 行.slice(0, 位置).trim();
-    const 値 = 行.slice(位置 + 1).trim();
-    const 項目 = iniのキー[キー];
-    if (!項目) { 記録(`設定.ini の知らない項目を飛ばしました: ${キー}`, "エラー"); continue; }
-    switch (項目) {
-      case "アクセストークン": 結果[項目] = トークンを取り出す(値); break;
-      case "対象アイテム名":
-      case "対象アイテムID": 結果[項目] = 一覧に分ける(値); break;
-      case "音量": {
-        const 数 = Number(全角数字を半角に(値));
-        if (値 !== "" && Number.isFinite(数)) 結果.音量 = Math.min(Math.max(数, 0), 100) / 100;
-        break;
-      }
-      case "確認間隔秒": {
-        const 数 = Number(全角数字を半角に(値));
-        if (値 !== "" && Number.isFinite(数)) 結果.確認間隔秒 = 数;
-        break;
-      }
-      default: 結果[項目] = 値;
-    }
+  for (const キー of Object.keys(元)) {
+    if (!設定jsの項目.includes(キー)) 記録(`設定.js の知らない項目を飛ばしました: ${キー}`, "エラー");
   }
+  const 文字 = キー => String(元[キー] ?? "").trim();
+  結果.クライアントID = 文字("ClientID");
+  結果.アクセストークン = トークンを取り出す(文字("アクセストークン"));
+  if ("対象アイテム名" in 元) 結果.対象アイテム名 = 一覧に分ける(文字("対象アイテム名"));
+  結果.対象アイテムID = 一覧に分ける(文字("対象アイテムID"));
+  const 音量 = 数にする(文字("音量"));
+  if (音量 !== null) 結果.音量 = Math.min(Math.max(音量, 0), 100) / 100;
+  const 間隔 = 数にする(文字("確認間隔"));
+  if (間隔 !== null) 結果.確認間隔秒 = 間隔;
   return 結果;
 }
 
-function 全角数字を半角に(文) {
-  return 文.replace(/[０-９．]/g, 字 => String.fromCharCode(字.charCodeAt(0) - 0xFEE0));
+function 数にする(文) {
+  if (文 === "") return null;
+  const 数 = Number(文.replace(/[０-９．]/g, 字 => String.fromCharCode(字.charCodeAt(0) - 0xFEE0)));
+  return Number.isFinite(数) ? 数 : null;
 }
 
-// 同じフォルダの 設定.ini を直接読む。OBS（ローカルファイル）では読めるが、
-// 通常のブラウザでファイルとして開いたときは読めない（その場合は選んでもらう）
-async function iniを直接読む() {
-  const 応答 = await fetch(設定ファイル, { cache: "no-store" });
-  if (!応答.ok) throw new Error(`HTTP ${応答.status}`);
-  return 文字にする(await 応答.arrayBuffer());
-}
-
-async function 設定を適用(本文) {
-  設定 = iniを解釈(本文);
+// 読めたら true。読めないときは理由を記録して false
+async function 設定を読む() {
+  if (typeof 音声通知の設定 !== "object" || 音声通知の設定 === null) {
+    const 理由 = 設定jsのエラー ?? "中身が正しくありません";
+    記録(`設定.js を読めません（${理由}）`
+       + (理由 === "ファイルが見つかりません" ? "" : `。" と , を消していないか確認してください`), "エラー");
+    状態表示("停止中：設定.js を読めません");
+    return false;
+  }
+  設定 = 設定jsを解釈(音声通知の設定);
   設定読み込み済み = true;
-  記録(`設定.ini を読み込みました（対象：${設定.対象アイテム名.join("、") || "なし"}）`);
-  if (!トークン()) 記録("設定.ini のアクセストークンが空です", "エラー");
+  記録(`設定.js を読み込みました（対象：${設定.対象アイテム名.join("、") || "なし"}）`);
+  if (!トークン()) 記録("設定.js のアクセストークンが空です", "エラー");
   await 音声を探す();
   if (!OBS内) 設定一覧を表示();
+  return true;
 }
 
 // ===== 音声ファイルを探す =====
@@ -294,7 +280,7 @@ function 設定一覧を表示() {
     行.append(見);
     行.insertCell().textContent = 内容;
   };
-  if (!設定読み込み済み) { 行を足す("状態", "まだ読み込んでいません"); return; }
+  if (!設定読み込み済み) { 行を足す("状態", "読み込めていません（下の記録を確認）"); return; }
   const 伏せる = 文 => 文 ? `${文.slice(0, 4)}…（${文.length}文字）` : "（空）";
   行を足す("ClientID", 設定.クライアントID || "（空）");
   行を足す("アクセストークン", 伏せる(トークン()));
@@ -349,7 +335,7 @@ function 取得結果を処理(応答) {
 // ===== 監視 =====
 function 監視を開始() {
   if (!設定読み込み済み) {
-    記録("先に「設定.ini を読み込む」を押してください", "エラー");
+    記録("設定.js を読めていないので監視を始められません", "エラー");
     return false;
   }
   if (!トークン()) {
@@ -470,48 +456,29 @@ function 監視ボタン更新() {
 }
 
 function テストする() {
-  if (!設定読み込み済み) { 記録("先に「設定.ini を読み込む」を押してください", "エラー"); return; }
+  if (!設定読み込み済み) { 記録("設定.js を読めていないのでテストできません", "エラー"); return; }
   const 名前 = 設定.対象アイテム名[0];
-  if (!名前) { 記録("テスト: 設定.ini の「対象アイテム名」が空です", "エラー"); return; }
+  if (!名前) { 記録("テスト: 設定.js の「対象アイテム名」が空です", "エラー"); return; }
   記録(`テスト: ${名前}（テスト） → 音を鳴らす`, "鳴らす");
   再生を予約(名前);
 }
 
-// 通常のブラウザでは、まず直接読んでみて、読めなければファイルを選んでもらう
-async function iniを読み込むボタン() {
-  try {
-    await 設定を適用(await iniを直接読む());
-  } catch {
-    document.getElementById("ini選択").click();
-  }
-}
-
 // ===== 起動 =====
 if (OBS内) {
-  // OBS では何も表示せず、設定.ini を読んですぐ監視を始める
+  // OBS では何も表示せず、設定.js を読んですぐ監視を始める
   (async () => {
-    try {
-      await 設定を適用(await iniを直接読む());
-    } catch (エラー) {
-      console.error(`設定.ini を読めません（${エラー.message}）。OBS で「ローカルファイル」をオンにして音声通知.html を選んでいるか確認してください`);
-      return;
-    }
-    監視を開始();
+    if (await 設定を読む()) 監視を開始();
   })();
 } else {
   document.body.classList.add("設定画面");
   document.getElementById("画面").hidden = false;
   設定一覧を表示();
 
-  document.getElementById("ini読み込み").onclick = iniを読み込むボタン;
-  document.getElementById("ini選択").onchange = async 事象 => {
-    const ファイル = 事象.target.files[0];
-    事象.target.value = "";   // 同じファイルをもう一度選んでも読み直せるように
-    if (ファイル) await 設定を適用(文字にする(await ファイル.arrayBuffer()));
-  };
+  // 設定.js は <script> で読むので、読み直すにはページごと読み直す
+  document.getElementById("設定読み直し").onclick = () => location.reload();
   document.getElementById("トークン取得").onclick = () => {
-    if (!設定読み込み済み) { 記録("先に「設定.ini を読み込む」を押してください", "エラー"); return; }
-    if (!設定.クライアントID) { 記録("設定.ini の ClientID が空です", "エラー"); return; }
+    if (!設定読み込み済み) { 記録("設定.js を読めていません", "エラー"); return; }
+    if (!設定.クライアントID) { 記録("設定.js の ClientID が空です", "エラー"); return; }
     window.open(`${API基点}/oauth2/authorize?client_id=${encodeURIComponent(設定.クライアントID)}&response_type=token`, "_blank");
   };
   document.getElementById("音を有効化").onclick = async () => {
@@ -524,7 +491,8 @@ if (OBS内) {
     監視中 ? 監視を停止() : 監視を開始();
     監視ボタン更新();
   };
-  記録("設定画面を開きました。まず「設定.ini を読み込む」を押してください（監視は「監視を開始」を押すまで動きません）");
+  記録("設定画面を開きました（監視は「監視を開始」を押すまで動きません）");
+  設定を読む();
 }
 </script>
 </body>
