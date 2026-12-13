@@ -2,151 +2,151 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8">
+<meta name="referrer" content="no-referrer">
 <title>ツイキャス音声通知</title>
 <style>
   html, body { margin: 0; background: transparent; font-family: sans-serif; }
-  body.設定画面 { background: #1e1e1e; color: #eee; padding: 16px; font-size: 14px; }
-  #画面 { display: grid; grid-template-columns: minmax(300px, 1fr) minmax(360px, 1.2fr); gap: 20px; max-width: 1200px; margin: 0 auto; }
-  @media (max-width: 760px) { #画面 { grid-template-columns: 1fr; } }
-  h1 { font-size: 20px; margin: 0 0 12px; grid-column: 1 / -1; }
+  body.画面 { background: #1e1e1e; color: #eee; padding: 12px; font-size: 14px; }
+  .枠 { max-width: 760px; margin: 0 auto; }
+  h1 { font-size: 18px; margin: 0 0 10px; }
   h2 { font-size: 15px; margin: 0 0 8px; padding-bottom: 4px; border-bottom: 1px solid #444; }
-  section { background: #2a2a2a; border-radius: 6px; padding: 12px 14px; margin-bottom: 14px; }
+  section { background: #2a2a2a; border-radius: 6px; padding: 10px 12px; margin-bottom: 12px; }
   ol.手順 { padding-left: 20px; margin: 0; line-height: 1.7; }
-  ol.手順 li { margin-bottom: 6px; }
+  ol.手順 li { margin-bottom: 8px; }
   .注意 { color: #ffcf6b; }
   .補足 { color: #aaa; font-size: 12px; }
-  code { background: #111; padding: 1px 4px; border-radius: 3px; }
+  code { background: #111; padding: 1px 4px; border-radius: 3px; word-break: break-all; }
   a { color: #7bb8ff; }
-  .入力行 { display: grid; grid-template-columns: 9em 1fr; align-items: center; gap: 2px 8px; margin: 8px 0; }
+  .入力行 { display: grid; grid-template-columns: 8em 1fr; align-items: center; gap: 2px 8px; margin: 8px 0; }
   .入力行 .補足 { grid-column: 2; }
-  .入力欄 { display: flex; gap: 6px; }
+  .横 { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   input { width: 100%; box-sizing: border-box; padding: 5px 6px; background: #111; color: #eee; border: 1px solid #555; border-radius: 3px; }
   input[type=range] { padding: 0; border: none; background: transparent; accent-color: #2f6fd6; }
-  .入力欄 .値 { min-width: 3em; text-align: right; }
-  input.狭い { width: 10em; }
-  .行 { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  input.狭い { width: 9em; }
   button { padding: 6px 12px; font-size: 14px; cursor: pointer; white-space: nowrap; }
   button.主 { background: #2f6fd6; color: #fff; border: none; border-radius: 3px; }
-  #保存状態.未保存 { color: #ffcf6b; }
-  #保存状態.保存済み { color: #7bff9a; }
-  #状態 { margin: 8px 0; padding: 6px 10px; background: #111; border-radius: 4px; }
-  #記録 { font-family: monospace; font-size: 12px; padding-left: 20px; max-height: 260px; overflow-y: auto; margin: 0; }
+  .状態 { padding: 6px 10px; background: #111; border-radius: 4px; margin: 6px 0; }
+  .よい { color: #7bff9a; }
+  .わるい { color: #ff7b7b; }
+  #記録 { font-family: monospace; font-size: 12px; padding-left: 20px; max-height: 300px; overflow-y: auto; margin: 0; }
   #記録 li.エラー { color: #ff7b7b; }
   #記録 li.鳴らす { color: #7bff9a; }
-  table.音声一覧 { border-collapse: collapse; width: 100%; margin-top: 8px; }
-  table.音声一覧 th { text-align: left; font-weight: normal; color: #aaa; width: 9em; padding: 3px 6px 3px 0; vertical-align: top; }
-  table.音声一覧 td { padding: 3px 0; word-break: break-all; }
 </style>
 </head>
 <body>
-<div id="画面" hidden>
-  <h1>ツイキャス音声通知</h1>
 
-  <!-- 左：使い方 -->
-  <div>
-    <section>
-      <h2>使い方</h2>
-      <ol class="手順">
-        <li><b>この画面を開く</b><br>
-          <code>音声通知.html</code> をダブルクリックして、<b>Chrome か Edge</b> で開きます。
-          設定はすべて右の「設定」欄で行います。</li>
-        <li><b>アプリ登録（初回だけ）</b><br>
-          <a href="https://twitcasting.tv/developer.php" target="_blank">ツイキャスの開発者ページ</a>でアプリを登録します。
-          コールバックURLは <code>http://localhost/</code> にします。
-          表示された ClientID を右の「ClientID」欄に入れます。<br>
-          <span class="補足">ClientID は人に教えたり、GitHub などに上げたりしないでください。</span></li>
-        <li><b>ログイン（初回と、約180日ごと）</b><br>
-          「ログイン」を押すと別のウィンドウが開くので、ツイキャスにログインして連携を許可します。
-          <code>http://localhost/#access_token=…</code> に移動します（「接続できません」と出ますが問題ありません）。
-          そのウィンドウのアドレス欄の中身を<b>丸ごと</b>コピーして「アクセストークン」欄に貼り、ウィンドウを閉じます。</li>
-        <li><b>保存（初回だけ選ぶ）</b><br>
-          「保存」を押すと保存先を聞かれるので、<b>このページと同じフォルダの <code>設定.js</code></b> を選んで上書きします。
-          以後は、欄を書き換えるたびに自動で保存されます。<br>
-          <span class="補足">ブラウザを開き直した後は「保存」を押すと、保存してよいか一度だけ聞かれます。</span></li>
-        <li><b>音を入れる</b><br>
-          <code>音声ファイル</code> フォルダに <code>&lt;item_id&gt;_1.mp3</code>、<code>&lt;item_id&gt;_2.mp3</code>… と
-          <b>1から順に番号を付けて</b>入れます。そのアイテムが届くたびに、この中からランダムに1つ鳴ります。<br>
-          例）コンティニューコイン（item_id は <code>coin</code>）：<code>coin_1.mp3</code>、<code>coin_2.mp3</code>…<br>
-          <span class="補足">ファイルが無いアイテムは鳴りません。ほかのアイテムの item_id は、届いたときに下の「記録」に出ます。
-            番号が抜けると、その先は使われません。入れたらこの画面を再読み込みします。</span></li>
-        <li><b>確認</b><br>
-          「テスト」で音が鳴るか確かめます（欄の item_id の音を鳴らします）。
-          「監視を開始」で状態が「監視中」になれば接続できています。確かめたら<b>「監視を停止」</b>してください（OBS と両方で鳴ってしまうため）。</li>
-        <li><b>OBS に入れる</b><br>
-          OBS でソースの「＋」→「ブラウザ」。<br>
-          ・「ローカルファイル」を<b>オン</b>にして、「参照」でこの <code>音声通知.html</code> を選ぶ<br>
-          ・幅・高さは小さくてよい（何も表示されません）<br>
-          ・「OBSで音声を制御する」を<b>オン</b>（配信に音が乗ります）<br>
-          ・「表示されていないときにソースをシャットダウン」は<b>オフ</b><br>
-          ・配信で使う全シーンに入れる（2つ目以降は「既存のものを追加」）</li>
-        <li><b>設定や音を変えたとき</b><br>
-          この画面で変更（保存）または音を差し替え → OBS でソースのプロパティを開き「現在のページのキャッシュを更新」を押します。</li>
-      </ol>
-      <p class="注意">⚠ 設定.js にはアクセストークンが入ります。配信画面に映したり、人に送ったりしないでください。この画面も配信に映さないでください。</p>
-      <p class="補足">鳴る条件：届いたアイテムの item_id の音声ファイル（<code>&lt;item_id&gt;_1.mp3</code>）があること。
-        起動前に届いていた分と、同じアイテムの2回目は鳴りません。確認は3秒ごとです。</p>
-    </section>
-  </div>
-
-  <!-- 右：設定・操作・記録 -->
-  <div>
-    <section>
-      <h2>設定</h2>
-      <div id="設定欄"></div>
-      <div class="行">
-        <button id="保存" class="主">保存</button>
-        <button id="ログイン">ログイン</button>
-        <span id="保存状態"></span>
-      </div>
-      <table class="音声一覧" id="音声一覧表"></table>
-    </section>
-
-    <section>
-      <h2>操作</h2>
-      <div class="行">
-        <input id="テストID" class="狭い" value="coin" aria-label="テストする item_id" title="テストする item_id">
-        <button id="テスト">テスト</button>
-        <button id="監視切替" class="主">監視を開始</button>
-      </div>
-      <div id="状態">停止中</div>
-    </section>
-
-    <section>
-      <h2>記録（届いたアイテムはすべてここに出ます）</h2>
-      <ol id="記録" reversed></ol>
-    </section>
-  </div>
+<!-- 通常のブラウザで開いたとき：OBS への登録の案内だけ -->
+<div id="案内" class="枠" hidden>
+  <h1>ツイキャス音声通知：OBS への登録</h1>
+  <section>
+    <ol class="手順">
+      <li><b>配信用のソースを入れる</b><br>
+        OBS でソースの「＋」→「ブラウザ」。「ローカルファイル」を<b>オン</b>にして、この <code>音声通知.html</code> を選びます。<br>
+        ・「OBSで音声を制御する」を<b>オン</b>、「表示されていないときにソースをシャットダウン」は<b>オフ</b><br>
+        ・幅・高さは小さくてよい（何も表示されません）。配信で使う全シーンに入れる（2つ目以降は「既存のものを追加」）</li>
+      <li><b>設定用のドックを作る</b><br>
+        OBS のメニュー「ドック」→「カスタムブラウザドック」。名前は「音声通知の設定」、URL に次を貼ります。<br>
+        <code id="ドックURL"></code> <button data-コピー="ドックURL">コピー</button><br>
+        <span class="補足">ドックは OBS の画面の一部で、配信には映りません。設定はこのドックで行い、OBS の中に保存されます。</span></li>
+      <li><b>アプリ登録（初回だけ）</b><br>
+        <a href="https://twitcasting.tv/developer.php" target="_blank">ツイキャスの開発者ページ</a>でアプリを登録し、コールバックURL に次を入れます。<br>
+        <code id="戻り先URL"></code> <button data-コピー="戻り先URL">コピー</button><br>
+        表示された ClientID を、ドックの「ClientID」欄に入れます。<span class="補足">ClientID は人に教えないでください。</span></li>
+      <li><b>ログイン（初回と、約180日ごと）</b><br>
+        ドックの「ログイン」を押し、開いたウィンドウでツイキャスにログインして連携を許可します。トークンは自動で入ります。</li>
+      <li><b>音を入れる</b><br>
+        <code>音声ファイル</code> フォルダに <code>&lt;item_id&gt;_1.mp3</code>、<code>_2.mp3</code>… と1から順に番号を付けて入れます。
+        例）コンティニューコイン（item_id は <code>coin</code>）：<code>coin_1.mp3</code>、<code>coin_2.mp3</code>…<br>
+        <span class="補足">ファイルが無いアイテムは鳴りません。届いたアイテムの item_id はドックの「記録」に出ます。
+          入れたら OBS で配信用のソースの「現在のページのキャッシュを更新」を押します。</span></li>
+    </ol>
+    <p class="注意">⚠ このフォルダを移動したら、ドックの URL とコールバックURL を登録し直してください（保存した設定は残ります）。</p>
+  </section>
 </div>
+
+<!-- OBS のドックで開いたとき：設定画面 -->
+<div id="設定画面" class="枠" hidden>
+  <section>
+    <h2>設定</h2>
+    <div class="入力行">
+      <label for="ClientID">ClientID</label>
+      <input id="ClientID" autocomplete="off" spellcheck="false">
+      <span class="補足">ツイキャスの開発者ページで登録したアプリのもの。人に教えない</span>
+    </div>
+    <div class="入力行">
+      <span>ログイン</span>
+      <div class="横"><button id="ログイン" class="主">ログイン</button><span id="ログイン状態"></span></div>
+    </div>
+    <div class="入力行">
+      <label for="アクセストークン">トークン</label>
+      <input id="アクセストークン" type="password" autocomplete="off" spellcheck="false">
+      <span class="補足">「ログイン」で自動で入る。手で入れる場合は #access_token=… を含むアドレスを丸ごと貼ってよい</span>
+    </div>
+    <div class="入力行">
+      <label for="音量">音量</label>
+      <div class="横"><input id="音量" type="range" min="0" max="100" step="1" style="flex:1"><span id="音量の値"></span></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>配信用ソースの状態</h2>
+    <div id="ソースの状態" class="状態">確認中…</div>
+    <div class="横">
+      <input id="テストID" class="狭い" value="coin" aria-label="テストする item_id">
+      <button id="テスト">テスト</button>
+      <span class="補足">配信用ソースで、この item_id の音を鳴らします</span>
+    </div>
+    <div id="音声の有無" class="補足"></div>
+  </section>
+
+  <section>
+    <h2>記録（届いたアイテムはすべてここに出ます）</h2>
+    <ol id="記録" reversed></ol>
+  </section>
+</div>
+
+<!-- ログイン後に戻ってきたとき -->
+<div id="ログイン完了" class="枠" hidden><p id="ログイン結果"></p></div>
 
 <script>
 "use strict";
 
-// ===== 定数・状態 =====
+// ===== 定数 =====
 const API基点 = "https://apiv2.twitcasting.tv";
-const 設定ファイル名 = "設定.js";
 const 音声フォルダ = "音声ファイル";
 const 音声の最大番号 = 50;
-// OBS のブラウザソースでは window.obsstudio が用意される
-const OBS内 = typeof window.obsstudio !== "undefined";
 const 再生待ちの上限 = 20;
 // 確認間隔は固定。API は直近約10秒分しか返さないので 10 秒未満、回数制限（60回/60秒）にも余裕を残す
 const 確認間隔ミリ秒 = 3000;
-// 画面で最初から音声ファイルを探しておくアイテム（item_id → 表示名）
+// ソースが止まったとみなすまでの時間（状態は確認のたびに書くので、確認間隔の数倍）
+const ソース停止とみなす秒 = 15;
+// ドックで最初から音声ファイルの有無を見せるアイテム（item_id → 表示名）
 const 主なアイテム = new Map([["coin", "コンティニューコイン"]]);
 
-// 設定の項目はここだけで定義する（入力欄・設定.js の書き出し・読み込み時の整形がすべてこれを使う）
-const 設定項目 = [
-  { キー: "ClientID", 既定: "", 種類: "文字",
-    説明: "ツイキャスの開発者ページで表示された ClientID（ログインに使う）。人に教えない" },
-  { キー: "アクセストークン", 既定: "", 種類: "秘密",
-    説明: "「ログイン」後のウィンドウのアドレス（http://localhost/#access_token=…）を丸ごと貼る。人に見せない・送らない" },
-  { キー: "音量", 既定: 80, 種類: "バー", 最小: 0, 最大: 100,
-    説明: "音量（0〜100）" },
-];
-// 以前の版にあった項目。設定.js に残っていても黙って無視する（次に保存したときに消える）
-const 廃止した項目 = ["対象アイテム名", "対象アイテムID", "確認間隔"];
+// OBS の中では、ドックもソースも同じ http://absolute の保存領域（localStorage）を使う。
+// 他のツールのローカルファイルとも共有されうるので、鍵に名前を付ける
+const 鍵 = {
+  設定: "ツイキャス音声通知:設定",
+  // 記録は書き手ごとに分ける（同じ鍵に別ページが同時に書くと、片方の行が消えるため）。表示で時刻順にまとめる
+  記録: "ツイキャス音声通知:記録:",
+  状態: "ツイキャス音声通知:状態",
+  テスト: "ツイキャス音声通知:テスト",
+};
+const 既定の音量 = 80;
+const 記録の上限 = 200;
 
-let 設定 = 設定を整える({});
+// どこで開かれたか
+//   ログイン戻り：ツイキャスの認可後に戻ってきた小窓（#access_token=… / error=…）
+//   ドック　　　：OBS のカスタムブラウザドック（URL の末尾が #設定）
+//   ソース　　　：OBS のブラウザソース（window.obsstudio があり、#設定 でない）
+//   案内　　　　：通常のブラウザ
+const 役割 = /access_token=|error=/.test(location.hash + location.search) ? "ログイン戻り"
+  : decodeURIComponent(location.hash) === "#設定" ? "ドック"
+  : typeof window.obsstudio !== "undefined" ? "ソース"
+  : "案内";
+
+// ===== 状態 =====
+let 設定 = 設定を読む();
 const 音声一覧 = new Map();   // item_id → 音声ファイルのパスの配列を返す Promise（同じ ID を二重に探さない）
 const 前回の音声 = new Map(); // item_id → 前回鳴らしたパス（続けて同じ音にならないように）
 let 監視の世代 = 0;   // 停止・再開で古い確認ループを止めるための番号
@@ -157,32 +157,29 @@ const 処理済みID = new Set();
 const 再生待ち = [];
 let 再生中 = false;
 
-// ===== 設定の整形 =====
-// 設定.js を手で書き換えられても動くよう、数字は全角・文字列でも受け付ける
-function 設定を整える(元, 注意 = []) {
-  const 値 = {};
-  for (const 項目 of 設定項目) {
-    const 生 = 元?.[項目.キー];
-    if (項目.種類 === "バー") {
-      const 数 = 数にする(生);
-      if (数 === null && String(生 ?? "").trim() !== "") 注意.push(`「${項目.キー}」が数字ではないので ${項目.既定} にしました`);
-      値[項目.キー] = 数 === null ? 項目.既定 : Math.min(Math.max(Math.round(数), 項目.最小), 項目.最大);
-    } else {
-      const 文 = String(生 ?? 項目.既定).trim();
-      値[項目.キー] = 項目.キー === "アクセストークン" ? トークンを取り出す(文) : 文;
-    }
-  }
-  for (const キー of Object.keys(元 ?? {})) {
-    if (!設定項目.some(項目 => 項目.キー === キー) && !廃止した項目.includes(キー)) 注意.push(`知らない項目「${キー}」を飛ばしました`);
-  }
-  return 値;
+// ===== 保存（localStorage） =====
+function 読む(名前, 既定) {
+  try { return JSON.parse(localStorage.getItem(名前)) ?? 既定; } catch { return 既定; }
+}
+function 書く(名前, 値) {
+  try { localStorage.setItem(名前, JSON.stringify(値)); } catch (エラー) { console.error(`保存できません: ${エラー.message}`); }
 }
 
-function 数にする(生) {
-  const 文 = String(生 ?? "").trim().replace(/[０-９．－]/g, 字 => String.fromCharCode(字.charCodeAt(0) - 0xFEE0));
-  if (文 === "") return null;
-  const 数 = Number(文);
-  return Number.isFinite(数) ? 数 : null;
+function 設定を読む() {
+  const 元 = 読む(鍵.設定, {});
+  const 音量 = Number(元.音量);
+  return {
+    ClientID: String(元.ClientID ?? "").trim(),
+    アクセストークン: トークンを取り出す(元.アクセストークン ?? ""),
+    有効期限: typeof 元.有効期限 === "number" ? 元.有効期限 : null,
+    音量: Number.isFinite(音量) && 元.音量 !== null && 元.音量 !== undefined
+      ? Math.min(Math.max(Math.round(音量), 0), 100) : 既定の音量,
+  };
+}
+
+function 設定を書く(変更) {
+  設定 = { ...設定を読む(), ...変更 };
+  書く(鍵.設定, 設定);
 }
 
 // コールバック先のアドレスを丸ごと貼られても、トークン部分だけ取り出す
@@ -192,227 +189,18 @@ function トークンを取り出す(入力) {
   return 一致 ? decodeURIComponent(一致[1]) : 文;
 }
 
-const 音量比 = () => 設定.音量 / 100;
 const トークン = () => 設定.アクセストークン;
+const 音量比 = () => 設定.音量 / 100;
 
-// ===== 設定.js の読み込み =====
-// 設定.js は「音声通知の設定({ … });」という1文。<script> で読むと下の関数が呼ばれる。
-// fetch ではなく <script> なのは、通常のブラウザの file:// では fetch でファイルを読めないため
-let 受け取った設定 = null;
-let 設定jsのエラー = null;
-function 音声通知の設定(値) { 受け取った設定 = 値; }
-const 設定を受け取る = 音声通知の設定;
-
-// 読めたら中身（整える前）を、読めなければ null を返す（理由は 設定jsのエラー）
-function 設定jsを読み込む(キャッシュ回避 = false) {
-  受け取った設定 = null;
-  設定jsのエラー = null;
-  return new Promise(完了 => {
-    const タグ = document.createElement("script");
-    // OBS のローカルファイルでは ?… を付けて読めるか未確認なので、付けるのは画面での読み直しだけ
-    タグ.src = 設定ファイル名 + (キャッシュ回避 ? `?t=${Date.now()}` : "");
-    タグ.onload = () => {
-      タグ.remove();
-      // 旧形式（var 音声通知の設定 = { … };）は受け取り用の関数を上書きしてしまうので、値を拾って戻す
-      const 旧形式 = globalThis.音声通知の設定;
-      if (旧形式 !== 設定を受け取る) {
-        globalThis.音声通知の設定 = 設定を受け取る;
-        if (受け取った設定 === null && 旧形式 && typeof 旧形式 === "object") 受け取った設定 = 旧形式;
-      }
-      // 文法エラーの行番号は、file:// ではブラウザが伏せる（Script error. になる）ので出せない
-      if (受け取った設定 === null) 設定jsのエラー = "書き方が正しくありません";
-      完了(受け取った設定);
-    };
-    タグ.onerror = () => {
-      タグ.remove();
-      設定jsのエラー = "ファイルが見つかりません";
-      完了(null);
-    };
-    document.head.append(タグ);
-  });
-}
-
-// 設定.js の本文を作る。メモ帳で開いても読めるよう、項目ごとに説明を付け、改行は CRLF にする
-function 設定jsの本文(値) {
-  const 行 = [
-    "// ツイキャス音声通知の設定",
-    "// 音声通知.html の画面で変更すると、ここに保存されます（メモ帳で書き換えてもかまいません）",
-    "// ※アクセストークンが入っています。配信画面に映したり、人に送ったりしないでください",
-    "",
-    "音声通知の設定({",
-  ];
-  設定項目.forEach((項目, 番号) => {
-    const 区切り = 番号 < 設定項目.length - 1 ? "," : "";
-    行.push("", `  // ${項目.説明}`, `  ${項目.キー}: ${JSON.stringify(値[項目.キー])}${区切り}`);
-  });
-  行.push("", "});", "");
-  return 行.join("\r\n");
-}
-
-// ===== 設定.js への保存（画面のみ） =====
-// 保存先（ファイルの扱い手形）は IndexedDB に覚えておき、次回以降は選び直さずに済むようにする。
-// file:// のページ同士で保存領域を共有することがあるので、このページの場所ごとに分けて覚える
-const 保存先の鍵 = decodeURIComponent(location.pathname);
-let 保存先 = null;
-let 未保存 = false;
-let 保存の列 = Promise.resolve();
-
-function 保存先DB(処理) {
-  return new Promise((完了, 失敗) => {
-    const 要求 = indexedDB.open("ツイキャス音声通知", 1);
-    要求.onupgradeneeded = () => 要求.result.createObjectStore("保存先");
-    要求.onerror = () => 失敗(要求.error);
-    要求.onsuccess = () => {
-      try {   // ここで投げると Promise が決着せず保存が止まるので、必ず 失敗 に回す
-        const 取引 = 要求.result.transaction("保存先", "readwrite");
-        const 結果 = 処理(取引.objectStore("保存先"));
-        取引.oncomplete = () => 完了(結果.result);
-        取引.onerror = () => 失敗(取引.error);
-      } catch (エラー) { 失敗(エラー); }
-    };
-  });
-}
-const 保存先を思い出す = () => 保存先DB(置き場 => 置き場.get(保存先の鍵)).catch(() => null);
-const 保存先を覚える = 手形 => 保存先DB(置き場 => 手形 ? 置き場.put(手形, 保存先の鍵) : 置き場.delete(保存先の鍵)).catch(() => {});
-
-function 保存状態表示(文, 種別) {
-  const 表示 = document.getElementById("保存状態");
-  表示.textContent = 文;
-  表示.className = 種別;
-}
-
-// ボタンから：許可や保存先を聞いてよい。自動保存：聞かずに、保存できないときは「未保存」のままにする
-function 保存する(ボタンから) {
-  保存の列 = 保存の列.then(() => 保存を実行(ボタンから));
-  return 保存の列;
-}
-
-async function 保存を実行(ボタンから) {
-  const 値 = 設定;
-  const 本文 = 設定jsの本文(値);
-  if (typeof window.showSaveFilePicker !== "function") {
-    if (!ボタンから) { 保存状態表示("● 未保存（「保存」を押してください）", "未保存"); return; }
-    ダウンロードする(本文);
-    return;
-  }
-  try {
-    保存先 ??= await 保存先を思い出す();
-    if (保存先 && await 保存先.queryPermission({ mode: "readwrite" }) !== "granted") {
-      if (!ボタンから) { 保存状態表示("● 未保存（「保存」を押してください）", "未保存"); return; }
-      if (await 保存先.requestPermission({ mode: "readwrite" }) !== "granted") {
-        記録("保存が許可されませんでした", "エラー");
-        return;
-      }
-    }
-    if (!保存先) {
-      if (!ボタンから) { 保存状態表示("● 未保存（「保存」を押して 設定.js を選んでください）", "未保存"); return; }
-      保存先 = await window.showSaveFilePicker({
-        suggestedName: 設定ファイル名,
-        types: [{ description: "設定ファイル", accept: { "text/javascript": [".js"] } }],
-      });
-    }
-    if (保存先.name !== 設定ファイル名) {
-      記録(`「${保存先.name}」には保存しません。このページと同じフォルダの ${設定ファイル名} を選んでください`, "エラー");
-      保存先 = null;
-      return;
-    }
-    const 書き込み = await 保存先.createWritable();
-    await 書き込み.write(本文);
-    await 書き込み.close();
-
-    // 選ばれたのが「このページが読む 設定.js」か、読み直して確かめる（別のフォルダを選ばれると OBS に届かない）
-    const 読めた = await 設定jsを読み込む(true);
-    if (!読めた || JSON.stringify(設定を整える(読めた)) !== JSON.stringify(値)) {
-      記録(`保存した ${設定ファイル名} は、このページと同じフォルダのものではないようです。`
-         + `「保存」を押して、このページと同じフォルダの ${設定ファイル名} を選び直してください`, "エラー");
-      保存先 = null;
-      await 保存先を覚える(null);
-      保存状態表示("● 未保存（保存先が違います）", "未保存");
-      return;
-    }
-    await 保存先を覚える(保存先);
-    if (値 === 設定) { 未保存 = false; 保存状態表示("✔ 設定.js に保存済み", "保存済み"); }
-    if (ボタンから) 記録(`${設定ファイル名} に保存しました`);
-  } catch (エラー) {
-    if (エラー.name === "AbortError") return;   // 保存先の選択をやめた
-    記録(`保存できませんでした: ${エラー.message}（もう一度「保存」を押すと保存先を選び直せます）`, "エラー");
-    保存先 = null;   // ファイルが移動・削除されたなど。次は選び直す
-    保存状態表示("● 未保存", "未保存");
-  }
-}
-
-// ファイル保存の仕組みが無いブラウザ（Firefox など）はダウンロードで渡す
-function ダウンロードする(本文) {
-  const リンク = document.createElement("a");
-  リンク.href = URL.createObjectURL(new Blob([本文], { type: "text/javascript" }));
-  リンク.download = 設定ファイル名;
-  リンク.click();
-  setTimeout(() => URL.revokeObjectURL(リンク.href), 10000);
-  記録(`このブラウザは直接保存できないため、${設定ファイル名} をダウンロードしました。`
-     + `このページと同じフォルダの ${設定ファイル名} に上書きしてください（Chrome か Edge なら直接保存できます）`, "エラー");
-  保存状態表示("● ダウンロードした 設定.js を上書きしてください", "未保存");
-}
-
-// ===== 設定欄 =====
-function 設定欄を作る() {
-  const 欄 = document.getElementById("設定欄");
-  for (const 項目 of 設定項目) {
-    const 行 = document.createElement("div");
-    行.className = "入力行";
-    const 見出し = document.createElement("label");
-    見出し.textContent = 項目.キー;
-    見出し.htmlFor = `入力_${項目.キー}`;
-    const 入れ物 = document.createElement("div");
-    入れ物.className = "入力欄";
-    const 入力 = document.createElement("input");
-    入力.id = `入力_${項目.キー}`;
-    入力.dataset.キー = 項目.キー;
-    入力.type = { バー: "range", 秘密: "password" }[項目.種類] ?? "text";
-    if (項目.種類 === "バー") { 入力.min = 項目.最小; 入力.max = 項目.最大; 入力.step = 1; }
-    入力.autocomplete = "off";
-    入力.spellcheck = false;
-    入力.addEventListener("input", () => { 未保存 = true; 保存状態表示("● 未保存の変更があります", "未保存"); });
-    入力.addEventListener("change", 設定欄が変わった);
-    入れ物.append(入力);
-    if (項目.種類 === "バー") {
-      const 値表示 = document.createElement("span");
-      値表示.className = "値";
-      値表示.id = `値_${項目.キー}`;
-      入力.addEventListener("input", () => { 値表示.textContent = 入力.value; });
-      入れ物.append(値表示);
-    }
-    // 秘密の項目は表示に切り替えられないようにする（画面が配信に映っても見えないように）
-    const 説明 = document.createElement("span");
-    説明.className = "補足";
-    説明.textContent = 項目.説明;
-    行.append(見出し, 入れ物, 説明);
-    欄.append(行);
-  }
-}
-
-function 設定欄に書く(値) {
-  for (const 項目 of 設定項目) {
-    document.getElementById(`入力_${項目.キー}`).value = 値[項目.キー];
-    const 値表示 = document.getElementById(`値_${項目.キー}`);
-    if (値表示) 値表示.textContent = 値[項目.キー];
-  }
-}
-
-function 設定欄を読む() {
-  const 元 = {};
-  for (const 項目 of 設定項目) 元[項目.キー] = document.getElementById(`入力_${項目.キー}`).value;
-  return 元;
-}
-
-// 変更はすぐ反映し（テスト・監視に使う）、保存先が分かっていれば自動で保存する
-async function 設定欄が変わった() {
-  const 注意 = [];
-  const 値 = 設定を整える(設定欄を読む(), 注意);
-  注意.forEach(文 => 記録(文, "エラー"));
-  設定 = 値;
-  設定欄に書く(値);   // トークンの取り出しや範囲外の数字を、整えた値で見せる
-  未保存 = true;
-  保存する(false);
+// ===== 記録 =====
+// ソースで届いたアイテムをドックに見せるため、記録も保存領域に置く
+function 記録(文, 種別 = "情報") {
+  (種別 === "エラー" ? console.error : console.log)(`[${種別}] ${文}`);
+  const 自分の鍵 = 鍵.記録 + (役割 === "ソース" ? "ソース" : "画面");
+  const 一覧 = 読む(自分の鍵, []);
+  一覧.push({ 時刻: Date.now(), 文, 種別 });
+  書く(自分の鍵, 一覧.slice(-記録の上限));
+  if (役割 === "ドック") 記録を表示();
 }
 
 // ===== 音声ファイルを探す =====
@@ -439,7 +227,6 @@ function 音声を探す(ID) {
         if (!(await 音声があるか(パス))) break;
         見つかった.push(パス);
       }
-      if (!OBS内) 音声一覧を表示();
       return 見つかった;
     })());
   }
@@ -456,42 +243,7 @@ async function 鳴らす音を選ぶ(ID) {
   return 選んだ;
 }
 
-// ===== 表示 =====
-function 記録(文, 種別 = "情報") {
-  (種別 === "エラー" ? console.error : console.log)(`[${種別}] ${文}`);
-  if (OBS内) return;
-  const 行 = document.createElement("li");
-  行.textContent = `${new Date().toLocaleTimeString()}  ${文}`;
-  行.className = 種別;
-  const 一覧 = document.getElementById("記録");
-  一覧.prepend(行);
-  while (一覧.children.length > 200) 一覧.lastElementChild.remove();
-}
-
-function 状態表示(文) {
-  if (!OBS内) document.getElementById("状態").textContent = 文;
-}
-
-async function 音声一覧を表示() {
-  const 表 = document.getElementById("音声一覧表");
-  const 行一覧 = [];
-  for (const [ID, 探索] of 音声一覧) {
-    const 候補 = await 探索.catch(() => []);   // 探索中のものは終わるのを待つ
-    const 名前 = 主なアイテム.has(ID) ? `${主なアイテム.get(ID)}（${ID}）` : ID;
-    行一覧.push([`音声：${名前}`, 候補.length
-      ? 候補.map(パス => decodeURIComponent(パス.split("/").pop())).join("、")
-      : `見つからない（${ID}_1.mp3 を入れると鳴る）`]);
-  }
-  表.replaceChildren();
-  for (const [見出し, 内容] of 行一覧) {
-    const 行 = 表.insertRow();
-    const 見 = document.createElement("th");
-    見.textContent = 見出し;
-    行.append(見);
-    行.insertCell().textContent = 内容;
-  }
-}
-
+// ===== 受信の処理（ソース） =====
 // API の応答 1 回分を処理する。同じアイテムを 2 回鳴らさないよう id で重複を除く。
 // 鳴らすのは、item_id の音声ファイルがあるアイテムだけ
 async function 取得結果を処理(応答) {
@@ -521,30 +273,33 @@ async function 取得結果を処理(応答) {
   }
 }
 
-// ===== 監視 =====
+// ===== 監視（ソース） =====
+// 状態は確認のたびに保存し、ドックが「ソースが動いているか」を判断するのに使う
+function 状態を伝える(文, よい) {
+  書く(鍵.状態, { 時刻: Date.now(), 文, よい });
+}
+
 function 監視を開始() {
   if (!トークン()) {
-    記録("アクセストークンが空です。監視を始められません", "エラー");
-    状態表示("停止中：アクセストークン未設定");
-    return false;
+    状態を伝える("ログインを待っています（トークンがありません）", false);
+    return;
   }
   監視の世代++;
   監視中 = true;
   初回 = true;
   次のslice_id = -1;
-  記録(`監視を始めます（${確認間隔ミリ秒 / 1000}秒ごと）`);
+  記録("監視を始めます");
   確認する(監視の世代);
-  return true;
 }
 
-function 監視を停止() {
+function 監視を停止(理由) {
   監視の世代++;
   監視中 = false;
-  記録("監視を停止しました");
-  状態表示("停止中");
+  記録(`監視を止めました（${理由}）`);
+  状態を伝える(`停止中：${理由}`, false);
 }
 
-// トークンは毎回読むので、監視中に設定を変えても次の確認から効く
+// トークンは毎回読むので、ログインし直しても次の確認から効く
 async function 確認する(世代) {
   if (世代 !== 監視の世代) return;
   let 次の待ち = 確認間隔ミリ秒;
@@ -560,25 +315,28 @@ async function 確認する(世代) {
     if (世代 !== 監視の世代) return;
     if (応答.ok) {
       await 取得結果を処理(await 応答.json());
-      状態表示(`監視中（${次の待ち / 1000}秒ごと） 最終確認 ${new Date().toLocaleTimeString()}`);
+      状態を伝える(`監視中（最終確認 ${new Date().toLocaleTimeString()}）`, true);
     } else {
       const 本文 = await 応答.json().catch(() => ({}));
       const コード = 本文?.error?.code;
       if (応答.status === 401) {
         次の待ち = 60000;
-        記録("アクセストークンが無効です（期限切れ・貼り間違い）。取り直してください。1分後に再試行します", "エラー");
-        状態表示("監視中（エラー）：アクセストークンが無効");
+        記録("トークンが無効です（期限切れなど）。ドックで「ログイン」し直してください。1分後に再試行します", "エラー");
+        状態を伝える("トークンが無効です。「ログイン」し直してください", false);
       } else if (コード === 2000) {
         次の待ち = 60000;
-        記録("API の回数制限に達しました。1分待ちます（同じトークンを使う他のツールや、OBS との二重起動が無いか確認）", "エラー");
+        記録("API の回数制限に達しました。1分待ちます（同じトークンを使う他のツールや、二重に入れたソースが無いか確認）", "エラー");
+        状態を伝える("API の回数制限で待機中", false);
       } else {
         次の待ち = 10000;
         記録(`API エラー HTTP ${応答.status} code=${コード ?? "-"} ${本文?.error?.message ?? ""}`, "エラー");
+        状態を伝える(`API エラー（HTTP ${応答.status}）。10秒後に再試行`, false);
       }
     }
   } catch (エラー) {
     次の待ち = 10000;
     記録(`通信エラー: ${エラー.message}（10秒後に再試行）`, "エラー");
+    状態を伝える("通信エラー。10秒後に再試行", false);
   }
   setTimeout(() => 確認する(世代), 次の待ち);
 }
@@ -613,84 +371,175 @@ function ファイルを再生(パス) {
   });
 }
 
-// ===== ログイン =====
-// 別ウィンドウでツイキャスの認可画面を開く。許可後に移動する http://localhost/#access_token=… の
-// アドレスを、利用者がコピーしてトークン欄に貼る（サーバも外部の受け取りページも持たないため）
-function ログインする() {
-  if (!設定.ClientID) { 記録("先に「ClientID」欄を入れてください（使い方の 2）", "エラー"); return; }
-  const 窓 = window.open(
-    `${API基点}/oauth2/authorize?client_id=${encodeURIComponent(設定.ClientID)}&response_type=token`,
-    "ツイキャスにログイン", "popup,width=520,height=760");
-  if (!窓) { 記録("ログイン用のウィンドウを開けませんでした（ポップアップがブロックされていないか確認）", "エラー"); return; }
-  記録("ログイン用のウィンドウを開きました。許可した後のアドレスを丸ごとコピーして「アクセストークン」欄に貼ってください");
-}
-
-// ===== 設定画面の操作 =====
-function 監視ボタン更新() {
-  document.getElementById("監視切替").textContent = 監視中 ? "監視を停止" : "監視を開始";
-}
-
-async function テストする() {
-  const ID = document.getElementById("テストID").value.trim();
-  if (!ID) { 記録("テスト: item_id を入れてください", "エラー"); return; }
-  if ((await 音声を探す(ID)).length === 0) {
-    記録(`テスト: 音声ファイル/${ID}_1.mp3 が見つかりません（入れたらこの画面を再読み込み）`, "エラー");
-    return;
-  }
-  記録(`テスト: item_id=${ID} → 音を鳴らす`, "鳴らす");
-  再生を予約(ID);
-}
-
-// ===== 起動 =====
-async function OBSで起動() {
-  // OBS では何も表示せず、設定.js を読んですぐ監視を始める
-  const 読めた = await 設定jsを読み込む();
-  if (!読めた) {
-    記録(`${設定ファイル名} を読めません（${設定jsのエラー}）。音声通知.html を通常のブラウザで開いて確認してください`, "エラー");
-    return;
-  }
-  const 注意 = [];
-  設定 = 設定を整える(読めた, 注意);
-  注意.forEach(文 => 記録(文, "エラー"));
+// ===== ソースで起動 =====
+function ソースで起動() {
+  // ドックでの変更（設定・テスト）は storage イベントで届く（同じ保存領域の別ページが書いたとき）
+  window.addEventListener("storage", async 事象 => {
+    if (事象.key === 鍵.設定) {
+      設定 = 設定を読む();
+      if (!監視中 && トークン()) 監視を開始();
+      else if (監視中 && !トークン()) 監視を停止("トークンが消えました");
+    } else if (事象.key === 鍵.テスト) {
+      const 依頼 = 読む(鍵.テスト, null);
+      if (!依頼?.ID) return;
+      if ((await 音声を探す(依頼.ID)).length === 0) {
+        記録(`テスト: ${音声フォルダ}/${依頼.ID}_1.mp3 が見つかりません（入れたらソースのキャッシュを更新）`, "エラー");
+        return;
+      }
+      記録(`テスト: item_id=${依頼.ID} → 音を鳴らす`, "鳴らす");
+      再生を予約(依頼.ID);
+    }
+  });
   監視を開始();
 }
 
-async function 画面で起動() {
-  document.body.classList.add("設定画面");
-  document.getElementById("画面").hidden = false;
-  設定欄を作る();
-
-  document.getElementById("保存").onclick = () => 保存する(true);
-  document.getElementById("ログイン").onclick = ログインする;
-  document.getElementById("テスト").onclick = テストする;
-  document.getElementById("監視切替").onclick = () => {
-    監視中 ? 監視を停止() : 監視を開始();
-    監視ボタン更新();
-  };
-  window.addEventListener("beforeunload", 事象 => { if (未保存) 事象.preventDefault(); });
-  記録("設定画面を開きました（監視は「監視を開始」を押すまで動きません）");
-
-  const 読めた = await 設定jsを読み込む();
-  const 注意 = [];
-  const 値 = 設定を整える(読めた ?? {}, 注意);
-  if (読めた) {
-    記録(`${設定ファイル名} を読み込みました`);
-    保存状態表示("✔ 設定.js の内容を表示しています", "保存済み");
-  } else if (設定jsのエラー === "ファイルが見つかりません") {
-    記録(`${設定ファイル名} はまだありません。設定して「保存」すると作られます`);
-    保存状態表示("● まだ保存していません", "未保存");
-  } else {
-    記録(`${設定ファイル名} を読めません（${設定jsのエラー}）。既定値を表示しています。設定して「保存」すると作り直せます`, "エラー");
-    保存状態表示("● 設定.js を読めませんでした", "未保存");
-  }
-  注意.forEach(文 => 記録(`${設定ファイル名}: ${文}`, "エラー"));
-  設定欄に書く(値);
-  設定 = 値;
-  主なアイテム.forEach((名前, ID) => 音声を探す(ID));
-  if (!トークン()) 記録("アクセストークンが空です（使い方の 2・3：アプリ登録とログイン）", "エラー");
+// ===== ドックで起動 =====
+function 記録を表示() {
+  const 一覧 = document.getElementById("記録");
+  const 全部 = [...読む(鍵.記録 + "ソース", []), ...読む(鍵.記録 + "画面", [])]
+    .sort((a, b) => b.時刻 - a.時刻).slice(0, 記録の上限);
+  一覧.replaceChildren(...全部.map(項目 => {
+    const 行 = document.createElement("li");
+    行.textContent = `${new Date(項目.時刻).toLocaleTimeString()}  ${項目.文}`;
+    行.className = 項目.種別;
+    return 行;
+  }));
 }
 
-OBS内 ? OBSで起動() : 画面で起動();
+function ソースの状態を表示() {
+  const 状態 = 読む(鍵.状態, null);
+  const 表示 = document.getElementById("ソースの状態");
+  // 監視中は確認のたびに書かれる。書かれなくなったら止まっている（OBS から外した・シャットダウンした等）
+  const 止まっている = 状態?.よい && Date.now() - 状態.時刻 > ソース停止とみなす秒 * 1000;
+  if (!状態) {
+    表示.textContent = "配信用ソースが見つかりません（OBS に入れたか確認）";
+  } else if (止まっている) {
+    表示.textContent = `配信用ソースが止まっているようです（最後の報告 ${new Date(状態.時刻).toLocaleTimeString()}）`;
+  } else {
+    表示.textContent = `配信用ソース：${状態.文}`;
+  }
+  表示.className = `状態 ${状態?.よい && !止まっている ? "よい" : "わるい"}`;
+}
+
+function 設定欄を表示() {
+  document.getElementById("ClientID").value = 設定.ClientID;
+  document.getElementById("アクセストークン").value = 設定.アクセストークン;
+  document.getElementById("音量").value = 設定.音量;
+  document.getElementById("音量の値").textContent = 設定.音量;
+  const 表示 = document.getElementById("ログイン状態");
+  if (!設定.アクセストークン) {
+    表示.textContent = "未ログイン";
+    表示.className = "わるい";
+  } else if (設定.有効期限 && 設定.有効期限 < Date.now()) {
+    表示.textContent = "期限切れ。ログインし直してください";
+    表示.className = "わるい";
+  } else {
+    表示.textContent = 設定.有効期限
+      ? `ログイン済み（有効期限 ${new Date(設定.有効期限).toLocaleDateString()} ごろ）` : "ログイン済み";
+    表示.className = "よい";
+  }
+}
+
+async function 音声の有無を表示() {
+  const 行 = [];
+  for (const [ID, 名前] of 主なアイテム) {
+    const 候補 = await 音声を探す(ID);
+    行.push(`${名前}（${ID}）：${候補.length ? `音声ファイル ${候補.length}個` : `音声ファイルなし（${ID}_1.mp3 を入れると鳴る）`}`);
+  }
+  document.getElementById("音声の有無").textContent = 行.join(" ／ ");
+}
+
+// 別ウィンドウでツイキャスの認可画面を開く。許可後はコールバックURL（このページ）に戻り、
+// 戻った小窓がトークンを保存する（同じ保存領域なので、ドックとソースにそのまま届く）
+function ログインする() {
+  if (!設定.ClientID) { 記録("先に「ClientID」欄を入れてください", "エラー"); return; }
+  const 窓 = window.open(
+    `${API基点}/oauth2/authorize?client_id=${encodeURIComponent(設定.ClientID)}&response_type=token`,
+    "ツイキャスにログイン", "popup,width=520,height=760");
+  if (!窓) { 記録("ログイン用のウィンドウを開けませんでした", "エラー"); return; }
+  記録("ログイン用のウィンドウを開きました。ツイキャスにログインして、連携を許可してください");
+}
+
+function ドックで起動() {
+  document.body.classList.add("画面");
+  document.getElementById("設定画面").hidden = false;
+  設定欄を表示();
+  記録を表示();
+  ソースの状態を表示();
+  音声の有無を表示();
+  setInterval(ソースの状態を表示, 2000);
+
+  document.getElementById("ClientID").addEventListener("change", 事象 => 設定を書く({ ClientID: 事象.target.value.trim() }));
+  document.getElementById("アクセストークン").addEventListener("change", 事象 => {
+    設定を書く({ アクセストークン: トークンを取り出す(事象.target.value), 有効期限: null });
+    設定欄を表示();
+  });
+  document.getElementById("音量").addEventListener("input", 事象 => {
+    document.getElementById("音量の値").textContent = 事象.target.value;
+  });
+  document.getElementById("音量").addEventListener("change", 事象 => 設定を書く({ 音量: Number(事象.target.value) }));
+  document.getElementById("ログイン").onclick = ログインする;
+  document.getElementById("テスト").onclick = () => {
+    const ID = document.getElementById("テストID").value.trim();
+    if (!ID) return;
+    // 鳴らすのは配信用ソース（配信に乗る音で確かめるため）。同じ値でも届くよう時刻を付ける
+    書く(鍵.テスト, { ID, 時刻: Date.now() });
+  };
+
+  window.addEventListener("storage", 事象 => {
+    if (事象.key === 鍵.設定) { 設定 = 設定を読む(); 設定欄を表示(); }
+    else if (事象.key?.startsWith(鍵.記録)) 記録を表示();
+    else if (事象.key === 鍵.状態) ソースの状態を表示();
+  });
+}
+
+// ===== ログイン後に戻ってきた小窓 =====
+function ログイン戻りで起動() {
+  document.body.classList.add("画面");
+  document.getElementById("ログイン完了").hidden = false;
+  const 値 = new URLSearchParams(location.hash.slice(1));
+  const エラー = 値.get("error") ?? new URLSearchParams(location.search).get("error");
+  // アドレスにトークンを残さない。OBS のパスは //tmp/… のように // で始まり、
+  // location.pathname を渡すと別ホスト扱いで例外になるので、# より前を丸ごと渡す
+  try { history.replaceState(null, "", location.href.split("#")[0]); } catch {}
+  const 結果 = document.getElementById("ログイン結果");
+  if (エラー || !値.get("access_token")) {
+    結果.textContent = `ログインできませんでした（${エラー ?? "トークンがありません"}）。このウィンドウを閉じて、もう一度お試しください。`;
+    結果.className = "わるい";
+    記録(`ログインできませんでした（${エラー ?? "トークンがありません"}）`, "エラー");
+    return;
+  }
+  const 秒 = Number(値.get("expires_in"));
+  設定を書く({ アクセストークン: 値.get("access_token"), 有効期限: 秒 > 0 ? Date.now() + 秒 * 1000 : null });
+  記録("ログインしました");
+  結果.textContent = "ログインしました。このウィンドウは自動で閉じます。";
+  結果.className = "よい";
+  setTimeout(() => window.close(), 1500);
+}
+
+// ===== 通常のブラウザ：OBS への登録の案内 =====
+// OBS はローカルファイルを http://absolute/<パス> として開く（Linux 版 OBS 33 で確認）。
+// ドックも同じ形の URL にすると、ソースと保存領域を共有できる
+function OBS用のURL() {
+  const パス = decodeURIComponent(location.pathname).replace(/^\/([A-Za-z]:)/, "$1");   // Windows は /C:/… → C:/…
+  return `http://absolute/${パス}`;
+}
+
+function 案内で起動() {
+  document.body.classList.add("画面");
+  document.getElementById("案内").hidden = false;
+  document.getElementById("ドックURL").textContent = `${OBS用のURL()}#設定`;
+  document.getElementById("戻り先URL").textContent = OBS用のURL();
+  for (const ボタン of document.querySelectorAll("[data-コピー]")) {
+    ボタン.onclick = async () => {
+      await navigator.clipboard.writeText(document.getElementById(ボタン.dataset.コピー).textContent);
+      ボタン.textContent = "コピーしました";
+      setTimeout(() => { ボタン.textContent = "コピー"; }, 1500);
+    };
+  }
+}
+
+({ ソース: ソースで起動, ドック: ドックで起動, ログイン戻り: ログイン戻りで起動, 案内: 案内で起動 })[役割]();
 </script>
 </body>
 </html>
