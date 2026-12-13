@@ -21,6 +21,9 @@
   .入力行 .補足 { grid-column: 2; }
   .入力欄 { display: flex; gap: 6px; }
   input { width: 100%; box-sizing: border-box; padding: 5px 6px; background: #111; color: #eee; border: 1px solid #555; border-radius: 3px; }
+  input[type=range] { padding: 0; border: none; background: transparent; accent-color: #2f6fd6; }
+  .入力欄 .値 { min-width: 3em; text-align: right; }
+  input.狭い { width: 10em; }
   .行 { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   button { padding: 6px 12px; font-size: 14px; cursor: pointer; white-space: nowrap; }
   button.主 { background: #2f6fd6; color: #fff; border: none; border-radius: 3px; }
@@ -60,11 +63,13 @@
           以後は、欄を書き換えるたびに自動で保存されます。<br>
           <span class="補足">ブラウザを開き直した後は「保存」を押すと、保存してよいか一度だけ聞かれます。</span></li>
         <li><b>音を入れる</b><br>
-          <code>音声ファイル</code> フォルダに <code>コンティニュー_1.mp3</code>、<code>コンティニュー_2.mp3</code>… と
-          <b>1から順に番号を付けて</b>入れます。届くたびにこの中からランダムに1つ鳴ります（1つも無ければ内蔵チャイム）。<br>
-          <span class="補足">「コンティニュー」の部分は「対象アイテム名」と同じ名前にします。番号が抜けると、その先は使われません。入れたらこの画面を再読み込みします。</span></li>
+          <code>音声ファイル</code> フォルダに <code>&lt;item_id&gt;_1.mp3</code>、<code>&lt;item_id&gt;_2.mp3</code>… と
+          <b>1から順に番号を付けて</b>入れます。そのアイテムが届くたびに、この中からランダムに1つ鳴ります。<br>
+          例）コンティニューコイン（item_id は <code>coin</code>）：<code>coin_1.mp3</code>、<code>coin_2.mp3</code>…<br>
+          <span class="補足">ファイルが無いアイテムは鳴りません。ほかのアイテムの item_id は、届いたときに下の「記録」に出ます。
+            番号が抜けると、その先は使われません。入れたらこの画面を再読み込みします。</span></li>
         <li><b>確認</b><br>
-          「音を有効にする」→「テスト」で音が鳴るか確かめます。
+          「テスト」で音が鳴るか確かめます（欄の item_id の音を鳴らします）。
           「監視を開始」で状態が「監視中」になれば接続できています。確かめたら<b>「監視を停止」</b>してください（OBS と両方で鳴ってしまうため）。</li>
         <li><b>OBS に入れる</b><br>
           OBS でソースの「＋」→「ブラウザ」。<br>
@@ -77,8 +82,8 @@
           この画面で変更（保存）または音を差し替え → OBS でソースのプロパティを開き「現在のページのキャッシュを更新」を押します。</li>
       </ol>
       <p class="注意">⚠ 設定.js にはアクセストークンが入ります。配信画面に映したり、人に送ったりしないでください。この画面も配信に映さないでください。</p>
-      <p class="補足">鳴る条件：アイテム名に「対象アイテム名」のどれかを含む、または item_id が「対象アイテムID」のどれかと一致。
-        起動前に届いていた分と、同じアイテムの2回目は鳴りません。item_id で一致したときは、先頭の対象アイテム名の音を使います。</p>
+      <p class="補足">鳴る条件：届いたアイテムの item_id の音声ファイル（<code>&lt;item_id&gt;_1.mp3</code>）があること。
+        起動前に届いていた分と、同じアイテムの2回目は鳴りません。確認は3秒ごとです。</p>
     </section>
   </div>
 
@@ -98,7 +103,7 @@
     <section>
       <h2>操作</h2>
       <div class="行">
-        <button id="音を有効化">音を有効にする</button>
+        <input id="テストID" class="狭い" value="coin" aria-label="テストする item_id" title="テストする item_id">
         <button id="テスト">テスト</button>
         <button id="監視切替" class="主">監視を開始</button>
       </div>
@@ -123,28 +128,26 @@ const 音声の最大番号 = 50;
 // OBS のブラウザソースでは window.obsstudio が用意される
 const OBS内 = typeof window.obsstudio !== "undefined";
 const 再生待ちの上限 = 20;
+// 確認間隔は固定。API は直近約10秒分しか返さないので 10 秒未満、回数制限（60回/60秒）にも余裕を残す
+const 確認間隔ミリ秒 = 3000;
+// 画面で最初から音声ファイルを探しておくアイテム（item_id → 表示名）
+const 主なアイテム = new Map([["coin", "コンティニューコイン"]]);
 
 // 設定の項目はここだけで定義する（入力欄・設定.js の書き出し・読み込み時の整形がすべてこれを使う）
 const 設定項目 = [
   { キー: "ClientID", 既定: "", 種類: "文字",
-    説明: "ツイキャスの開発者ページで表示された ClientID（トークンを取るときだけ使う）" },
+    説明: "ツイキャスの開発者ページで表示された ClientID（ログインに使う）" },
   { キー: "アクセストークン", 既定: "", 種類: "秘密",
     説明: "http://localhost/#access_token=… のアドレスを丸ごと貼ってよい。人に見せない・送らない" },
-  { キー: "対象アイテム名", 既定: "コンティニュー", 種類: "文字",
-    説明: "アイテム名にこの言葉が含まれていれば鳴る。複数はカンマ区切り。音は「音声ファイル/<この名前>_1.mp3」…から選ぶ" },
-  { キー: "対象アイテムID", 既定: "", 種類: "文字",
-    説明: "item_id で指定したいとき（分かったら）。複数はカンマ区切り" },
-  { キー: "音量", 既定: 80, 種類: "数", 最小: 0, 最大: 100, 単位: "（0〜100）",
+  { キー: "音量", 既定: 80, 種類: "バー", 最小: 0, 最大: 100,
     説明: "音量（0〜100）" },
-  // API の取得範囲（直近約10秒）を超えないよう 9 秒で頭打ち。下限は回数制限（60回/60秒）から 1 秒
-  { キー: "確認間隔", 既定: 3, 種類: "数", 最小: 1, 最大: 9, 単位: "秒（1〜9）",
-    説明: "何秒ごとに確認するか（1〜9）" },
 ];
+// 以前の版にあった項目。設定.js に残っていても黙って無視する（次に保存したときに消える）
+const 廃止した項目 = ["対象アイテム名", "対象アイテムID", "確認間隔"];
 
 let 設定 = 設定を整える({});
-const 音声一覧 = new Map();   // 対象アイテム名 → 音声ファイルのパスの配列
-const 前回の音声 = new Map(); // 対象アイテム名 → 前回鳴らしたパス（続けて同じ音にならないように）
-let 音声探しの世代 = 0;
+const 音声一覧 = new Map();   // item_id → 音声ファイルのパスの配列を返す Promise（同じ ID を二重に探さない）
+const 前回の音声 = new Map(); // item_id → 前回鳴らしたパス（続けて同じ音にならないように）
 let 監視の世代 = 0;   // 停止・再開で古い確認ループを止めるための番号
 let 監視中 = false;
 let 次のslice_id = -1;
@@ -152,25 +155,24 @@ let 初回 = true;
 const 処理済みID = new Set();
 const 再生待ち = [];
 let 再生中 = false;
-let 音声コンテキスト = null;
 
 // ===== 設定の整形 =====
-// 設定.js を手で書き換えられても動くよう、数字は全角・文字列でも、一覧は配列でも受け付ける
+// 設定.js を手で書き換えられても動くよう、数字は全角・文字列でも受け付ける
 function 設定を整える(元, 注意 = []) {
   const 値 = {};
   for (const 項目 of 設定項目) {
     const 生 = 元?.[項目.キー];
-    if (項目.種類 === "数") {
+    if (項目.種類 === "バー") {
       const 数 = 数にする(生);
       if (数 === null && String(生 ?? "").trim() !== "") 注意.push(`「${項目.キー}」が数字ではないので ${項目.既定} にしました`);
       値[項目.キー] = 数 === null ? 項目.既定 : Math.min(Math.max(Math.round(数), 項目.最小), 項目.最大);
     } else {
-      const 文 = Array.isArray(生) ? 生.join(", ") : String(生 ?? 項目.既定).trim();
+      const 文 = String(生 ?? 項目.既定).trim();
       値[項目.キー] = 項目.キー === "アクセストークン" ? トークンを取り出す(文) : 文;
     }
   }
   for (const キー of Object.keys(元 ?? {})) {
-    if (!設定項目.some(項目 => 項目.キー === キー)) 注意.push(`知らない項目「${キー}」を飛ばしました`);
+    if (!設定項目.some(項目 => 項目.キー === キー) && !廃止した項目.includes(キー)) 注意.push(`知らない項目「${キー}」を飛ばしました`);
   }
   return 値;
 }
@@ -189,14 +191,7 @@ function トークンを取り出す(入力) {
   return 一致 ? decodeURIComponent(一致[1]) : 文;
 }
 
-function 一覧に分ける(文) {
-  return String(文).split(/[,、，]/).map(語 => 語.trim()).filter(Boolean);
-}
-
-const 対象名一覧 = () => 一覧に分ける(設定.対象アイテム名);
-const 対象ID一覧 = () => 一覧に分ける(設定.対象アイテムID);
 const 音量比 = () => 設定.音量 / 100;
-const 確認間隔ミリ秒 = () => 設定.確認間隔 * 1000;
 const トークン = () => 設定.アクセストークン;
 
 // ===== 設定.js の読み込み =====
@@ -371,13 +366,20 @@ function 設定欄を作る() {
     const 入力 = document.createElement("input");
     入力.id = `入力_${項目.キー}`;
     入力.dataset.キー = 項目.キー;
-    入力.type = 項目.種類 === "数" ? "number" : 項目.種類 === "秘密" ? "password" : "text";
-    if (項目.種類 === "数") { 入力.min = 項目.最小; 入力.max = 項目.最大; }
+    入力.type = { バー: "range", 秘密: "password" }[項目.種類] ?? "text";
+    if (項目.種類 === "バー") { 入力.min = 項目.最小; 入力.max = 項目.最大; 入力.step = 1; }
     入力.autocomplete = "off";
     入力.spellcheck = false;
     入力.addEventListener("input", () => { 未保存 = true; 保存状態表示("● 未保存の変更があります", "未保存"); });
     入力.addEventListener("change", 設定欄が変わった);
     入れ物.append(入力);
+    if (項目.種類 === "バー") {
+      const 値表示 = document.createElement("span");
+      値表示.className = "値";
+      値表示.id = `値_${項目.キー}`;
+      入力.addEventListener("input", () => { 値表示.textContent = 入力.value; });
+      入れ物.append(値表示);
+    }
     if (項目.種類 === "秘密") {
       const 切替 = document.createElement("button");
       切替.type = "button";
@@ -397,7 +399,11 @@ function 設定欄を作る() {
 }
 
 function 設定欄に書く(値) {
-  for (const 項目 of 設定項目) document.getElementById(`入力_${項目.キー}`).value = 値[項目.キー];
+  for (const 項目 of 設定項目) {
+    document.getElementById(`入力_${項目.キー}`).value = 値[項目.キー];
+    const 値表示 = document.getElementById(`値_${項目.キー}`);
+    if (値表示) 値表示.textContent = 値[項目.キー];
+  }
 }
 
 function 設定欄を読む() {
@@ -411,21 +417,15 @@ async function 設定欄が変わった() {
   const 注意 = [];
   const 値 = 設定を整える(設定欄を読む(), 注意);
   注意.forEach(文 => 記録(文, "エラー"));
-  await 設定を反映(値);
+  設定 = 値;
   設定欄に書く(値);   // トークンの取り出しや範囲外の数字を、整えた値で見せる
   未保存 = true;
   保存する(false);
 }
 
-// ===== 設定の反映 =====
-async function 設定を反映(値) {
-  const 名前が変わった = JSON.stringify(一覧に分ける(値.対象アイテム名)) !== JSON.stringify(対象名一覧());
-  設定 = 値;
-  if (名前が変わった || 音声一覧.size === 0) await 音声を探す();
-}
-
 // ===== 音声ファイルを探す =====
-// ブラウザはフォルダの中身を一覧できないので、<名前>_1.mp3, _2.mp3 … と順に試し、無い番号で止める
+// ブラウザはフォルダの中身を一覧できないので、<item_id>_1.mp3, _2.mp3 … と順に試し、無い番号で止める。
+// アイテムが初めて届いたときに探し、結果はページを開いている間は覚えておく（ファイルを足したら再読み込み）
 function 音声があるか(パス) {
   return new Promise(結果 => {
     const 音 = new Audio();
@@ -438,35 +438,29 @@ function 音声があるか(パス) {
   });
 }
 
-async function 音声を探す() {
-  const 世代 = ++音声探しの世代;   // 探している途中で名前が変わったら、古い探索の結果は捨てる
-  const 結果 = new Map();
-  for (const 名前 of 対象名一覧()) {
-    const 見つかった = [];
-    for (let 番号 = 1; 番号 <= 音声の最大番号; 番号++) {
-      const パス = `${音声フォルダ}/${encodeURIComponent(名前)}_${番号}.mp3`;
-      if (!(await 音声があるか(パス))) break;
-      見つかった.push(パス);
-    }
-    if (世代 !== 音声探しの世代) return;
-    結果.set(名前, 見つかった);
-    記録(見つかった.length
-      ? `音声：「${名前}」は ${見つかった.length} 個見つかりました`
-      : `音声：「${名前}_1.mp3」が見つからないので内蔵チャイムを使います`);
+function 音声を探す(ID) {
+  if (!音声一覧.has(ID)) {
+    音声一覧.set(ID, (async () => {
+      const 見つかった = [];
+      for (let 番号 = 1; 番号 <= 音声の最大番号; 番号++) {
+        const パス = `${音声フォルダ}/${encodeURIComponent(ID)}_${番号}.mp3`;
+        if (!(await 音声があるか(パス))) break;
+        見つかった.push(パス);
+      }
+      if (!OBS内) 音声一覧を表示();
+      return 見つかった;
+    })());
   }
-  音声一覧.clear();
-  前回の音声.clear();
-  結果.forEach((候補, 名前) => 音声一覧.set(名前, 候補));
-  if (!OBS内) 音声一覧を表示();
+  return 音声一覧.get(ID);
 }
 
-function 鳴らす音を選ぶ(名前) {
-  const 候補 = 音声一覧.get(名前) ?? [];
+async function 鳴らす音を選ぶ(ID) {
+  const 候補 = await 音声を探す(ID);
   if (候補.length === 0) return null;
-  const 前回 = 前回の音声.get(名前);
+  const 前回 = 前回の音声.get(ID);
   const 選べる = 候補.length > 1 ? 候補.filter(パス => パス !== 前回) : 候補;
   const 選んだ = 選べる[Math.floor(Math.random() * 選べる.length)];
-  前回の音声.set(名前, 選んだ);
+  前回の音声.set(ID, 選んだ);
   return 選んだ;
 }
 
@@ -486,34 +480,29 @@ function 状態表示(文) {
   if (!OBS内) document.getElementById("状態").textContent = 文;
 }
 
-function 音声一覧を表示() {
+async function 音声一覧を表示() {
   const 表 = document.getElementById("音声一覧表");
+  const 行一覧 = [];
+  for (const [ID, 探索] of 音声一覧) {
+    const 候補 = await 探索.catch(() => []);   // 探索中のものは終わるのを待つ
+    const 名前 = 主なアイテム.has(ID) ? `${主なアイテム.get(ID)}（${ID}）` : ID;
+    行一覧.push([`音声：${名前}`, 候補.length
+      ? 候補.map(パス => decodeURIComponent(パス.split("/").pop())).join("、")
+      : `見つからない（${ID}_1.mp3 を入れると鳴る）`]);
+  }
   表.replaceChildren();
-  for (const [名前, 候補] of 音声一覧) {
+  for (const [見出し, 内容] of 行一覧) {
     const 行 = 表.insertRow();
     const 見 = document.createElement("th");
-    見.textContent = `音声：${名前}`;
+    見.textContent = 見出し;
     行.append(見);
-    行.insertCell().textContent = 候補.length
-      ? 候補.map(パス => decodeURIComponent(パス.split("/").pop())).join("、")
-      : "見つからない（内蔵チャイム）";
+    行.insertCell().textContent = 内容;
   }
 }
 
-// ===== 判定 =====
-// 鳴らすなら、どの対象アイテム名の音を使うかを返す。鳴らさないなら null
-function 対象か(アイテム) {
-  const 名前 = String(アイテム.item_name ?? "");
-  const ID = String(アイテム.item_id ?? "");
-  const 名前一覧 = 対象名一覧();
-  const 一致した名前 = 名前一覧.find(語 => 名前.includes(語));
-  if (一致した名前) return 一致した名前;
-  if (対象ID一覧().includes(ID)) return 名前一覧[0] ?? "";
-  return null;
-}
-
-// API の応答 1 回分を処理する。同じアイテムを 2 回鳴らさないよう id で重複を除く
-function 取得結果を処理(応答) {
+// API の応答 1 回分を処理する。同じアイテムを 2 回鳴らさないよう id で重複を除く。
+// 鳴らすのは、item_id の音声ファイルがあるアイテムだけ
+async function 取得結果を処理(応答) {
   const 一覧 = Array.isArray(応答.gifts) ? 応答.gifts : [];
   if (typeof 応答.slice_id === "number" && 応答.slice_id > 次のslice_id) 次のslice_id = 応答.slice_id;
 
@@ -521,12 +510,14 @@ function 取得結果を処理(応答) {
     if (処理済みID.has(アイテム.id)) continue;
     処理済みID.add(アイテム.id);
 
-    const 音の名前 = 対象か(アイテム);
-    const 鳴らす = 音の名前 !== null && !初回;
-    const 補足 = 初回 ? "（起動前に届いた分なので鳴らさない）" : 鳴らす ? " → 音を鳴らす" : "";
+    const ID = String(アイテム.item_id ?? "");
+    const 起動前 = 初回;
+    const 音あり = !起動前 && ID !== "" && (await 音声を探す(ID)).length > 0;
+    const 補足 = 起動前 ? "（起動前に届いた分なので鳴らさない）"
+      : 音あり ? " → 音を鳴らす" : `（${ID}_1.mp3 が無いので鳴らさない）`;
     記録(`${アイテム.user_name}（@${アイテム.user_screen_id}）: ${アイテム.item_name}`
-       + ` [item_id=${アイテム.item_id} / mp=${アイテム.item_mp}]${補足}`, 鳴らす ? "鳴らす" : "情報");
-    if (鳴らす) 再生を予約(音の名前);
+       + ` [item_id=${ID} / mp=${アイテム.item_mp}]${補足}`, 音あり ? "鳴らす" : "情報");
+    if (音あり) 再生を予約(ID);
   }
   初回 = false;
 
@@ -549,7 +540,7 @@ function 監視を開始() {
   監視中 = true;
   初回 = true;
   次のslice_id = -1;
-  記録(`監視を始めます（${確認間隔ミリ秒() / 1000}秒ごと）`);
+  記録(`監視を始めます（${確認間隔ミリ秒 / 1000}秒ごと）`);
   確認する(監視の世代);
   return true;
 }
@@ -561,10 +552,10 @@ function 監視を停止() {
   状態表示("停止中");
 }
 
-// 確認間隔・トークンは毎回読むので、監視中に設定を変えても次の確認から効く
+// トークンは毎回読むので、監視中に設定を変えても次の確認から効く
 async function 確認する(世代) {
   if (世代 !== 監視の世代) return;
-  let 次の待ち = 確認間隔ミリ秒();
+  let 次の待ち = 確認間隔ミリ秒;
   try {
     const 応答 = await fetch(`${API基点}/gifts?slice_id=${次のslice_id}`, {
       headers: {
@@ -576,7 +567,7 @@ async function 確認する(世代) {
     });
     if (世代 !== 監視の世代) return;
     if (応答.ok) {
-      取得結果を処理(await 応答.json());
+      await 取得結果を処理(await 応答.json());
       状態表示(`監視中（${次の待ち / 1000}秒ごと） 最終確認 ${new Date().toLocaleTimeString()}`);
     } else {
       const 本文 = await 応答.json().catch(() => ({}));
@@ -601,19 +592,19 @@ async function 確認する(世代) {
 }
 
 // ===== 再生 =====
-function 再生を予約(名前) {
+function 再生を予約(ID) {
   if (再生待ち.length >= 再生待ちの上限) return;
-  再生待ち.push(名前);
+  再生待ち.push(ID);
   if (!再生中) 次を再生();
 }
 
 async function 次を再生() {
   if (再生待ち.length === 0) { 再生中 = false; return; }
-  const 名前 = 再生待ち.shift();
+  const ID = 再生待ち.shift();
   再生中 = true;
   try {
-    const パス = 鳴らす音を選ぶ(名前);
-    await (パス ? ファイルを再生(パス) : チャイムを再生());
+    const パス = await 鳴らす音を選ぶ(ID);
+    if (パス) await ファイルを再生(パス);
   } catch (エラー) {
     記録(`再生できませんでした: ${エラー.message}`, "エラー");
   }
@@ -630,39 +621,20 @@ function ファイルを再生(パス) {
   });
 }
 
-// 音声ファイルが無いときの内蔵チャイム（ド・ミ・ソ・ド）
-async function チャイムを再生() {
-  音声コンテキスト ??= new AudioContext();
-  if (音声コンテキスト.state === "suspended") await 音声コンテキスト.resume();
-  const 開始 = 音声コンテキスト.currentTime + 0.05;
-  const 音程 = [523.25, 659.25, 783.99, 1046.5];
-  const 間隔 = 0.12;
-  音程.forEach((周波数, i) => {
-    const 発振 = 音声コンテキスト.createOscillator();
-    const 音量 = 音声コンテキスト.createGain();
-    発振.type = "triangle";
-    発振.frequency.value = 周波数;
-    const t = 開始 + i * 間隔;
-    音量.gain.setValueAtTime(0, t);
-    音量.gain.linearRampToValueAtTime(Math.max(音量比() * 0.5, 0.0011), t + 0.01);
-    音量.gain.exponentialRampToValueAtTime(0.001, t + 0.6);
-    発振.connect(音量).connect(音声コンテキスト.destination);
-    発振.start(t);
-    発振.stop(t + 0.65);
-  });
-  await new Promise(r => setTimeout(r, (音程.length * 間隔 + 0.7) * 1000));
-}
-
 // ===== 設定画面の操作 =====
 function 監視ボタン更新() {
   document.getElementById("監視切替").textContent = 監視中 ? "監視を停止" : "監視を開始";
 }
 
-function テストする() {
-  const 名前 = 対象名一覧()[0];
-  if (!名前) { 記録("テスト: 「対象アイテム名」が空です", "エラー"); return; }
-  記録(`テスト: ${名前}（テスト） → 音を鳴らす`, "鳴らす");
-  再生を予約(名前);
+async function テストする() {
+  const ID = document.getElementById("テストID").value.trim();
+  if (!ID) { 記録("テスト: item_id を入れてください", "エラー"); return; }
+  if ((await 音声を探す(ID)).length === 0) {
+    記録(`テスト: 音声ファイル/${ID}_1.mp3 が見つかりません（入れたらこの画面を再読み込み）`, "エラー");
+    return;
+  }
+  記録(`テスト: item_id=${ID} → 音を鳴らす`, "鳴らす");
+  再生を予約(ID);
 }
 
 // ===== 起動 =====
@@ -674,7 +646,7 @@ async function OBSで起動() {
     return;
   }
   const 注意 = [];
-  await 設定を反映(設定を整える(読めた, 注意));
+  設定 = 設定を整える(読めた, 注意);
   注意.forEach(文 => 記録(文, "エラー"));
   監視を開始();
 }
@@ -688,11 +660,6 @@ async function 画面で起動() {
   document.getElementById("トークン取得").onclick = () => {
     if (!設定.ClientID) { 記録("先に「ClientID」欄を入れてください", "エラー"); return; }
     window.open(`${API基点}/oauth2/authorize?client_id=${encodeURIComponent(設定.ClientID)}&response_type=token`, "_blank");
-  };
-  document.getElementById("音を有効化").onclick = async () => {
-    音声コンテキスト ??= new AudioContext();
-    await 音声コンテキスト.resume();
-    記録("音を有効にしました");
   };
   document.getElementById("テスト").onclick = テストする;
   document.getElementById("監視切替").onclick = () => {
@@ -714,7 +681,8 @@ async function 画面で起動() {
   }
   注意.forEach(文 => 記録(`${設定ファイル名}: ${文}`, "エラー"));
   設定欄に書く(値);
-  await 設定を反映(値);
+  設定 = 値;
+  主なアイテム.forEach((名前, ID) => 音声を探す(ID));
   if (!トークン()) 記録("アクセストークンが空です（使い方の 2・3 を参照）", "エラー");
 }
 
