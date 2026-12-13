@@ -303,7 +303,9 @@ async function 取得結果を処理(応答) {
 
 // ===== 監視（ソース） =====
 // 状態は確認のたびに保存し、ドックが「ソースが動いているか」を判断するのに使う
+let 今の状態 = null;
 function 状態を伝える(文, よい) {
+  今の状態 = { 文, よい };
   書く(鍵.状態, { 時刻: Date.now(), 文, よい });
 }
 
@@ -339,6 +341,8 @@ async function 確認する(世代) {
         "Authorization": `Bearer ${トークン()}`,
       },
       cache: "no-store",
+      // 応答が返らないまま確認ループが止まらないように（状態は別に書き続けるので、ドックからは止まって見えない）
+      signal: AbortSignal.timeout(10000),
     });
     if (世代 !== 監視の世代) return;
     if (応答.ok) {
@@ -389,13 +393,21 @@ async function 次を再生() {
   次を再生();
 }
 
+// 終わりの合図（ended・error）が来ないまま止まると再生待ちが永久に進まないので、時間切れで打ち切る
+const 再生開始の待ち秒 = 15;
+const 再生終了の余裕秒 = 5;
 function ファイルを再生(パス) {
   return new Promise((完了, 失敗) => {
     const 音 = new Audio(パス);
+    let 時間切れ = null;
+    const 打ち切る = 理由 => { 音.pause(); 失敗(new Error(`${理由}: ${decodeURIComponent(パス)}`)); };
+    const 待つ = 秒 => { clearTimeout(時間切れ); 時間切れ = setTimeout(() => 打ち切る("再生が終わらないので打ち切りました"), 秒 * 1000); };
+    待つ(再生開始の待ち秒);
+    音.onloadedmetadata = () => { if (Number.isFinite(音.duration)) 待つ(音.duration + 再生終了の余裕秒); };
     音.volume = 音量比();
-    音.onended = 完了;
-    音.onerror = () => 失敗(new Error(`音声ファイルを読めません: ${decodeURIComponent(パス)}`));
-    音.play().catch(失敗);
+    音.onended = () => { clearTimeout(時間切れ); 完了(); };
+    音.onerror = () => { clearTimeout(時間切れ); 失敗(new Error(`音声ファイルを読めません: ${decodeURIComponent(パス)}`)); };
+    音.play().catch(エラー => { clearTimeout(時間切れ); 失敗(エラー); });
   });
 }
 
@@ -404,15 +416,14 @@ function ソースで起動() {
   document.getElementById("ソースのドックURL").textContent = ドック用のURL();
   ボタンでコピー(document.getElementById("ソースのコピー"), "ソースのドックURL");
   ドック用のURLを出すか決める();
-  setInterval(ドック用のURLを出すか決める, ドック印の間隔ミリ秒);
+  // 状態は確認のたびに書くが、ログイン待ち・長い待機中も書き続け、ドックが「止まった」と誤判定しないようにする
+  setInterval(() => { if (今の状態) 書く(鍵.状態, { ...今の状態, 時刻: Date.now() }); }, 確認間隔ミリ秒);
   // ドックでの変更（設定・テスト）は storage イベントで届く（同じ保存領域の別ページが書いたとき）
   window.addEventListener("storage", async 事象 => {
     if (事象.key === 鍵.設定) {
       設定 = 設定を読む();
       if (!監視中 && トークン()) 監視を開始();
       else if (監視中 && !トークン()) 監視を停止("トークンが消えました");
-    } else if (事象.key === 鍵.ドック) {
-      ドック用のURLを出すか決める();
     } else if (事象.key === 鍵.テスト) {
       const 依頼 = 読む(鍵.テスト, null);
       if (!依頼?.ID) return;
@@ -428,11 +439,27 @@ function ソースで起動() {
   監視を開始();
 }
 
-// 同じパスのドックが今動いていれば消す。ドックを削除した・フォルダを移動したときは、また出る
+// 判定はソースを読み込んだときだけ。一度消したら、読み直すまで出さない（配信中にドックを閉じても映らないように）。
+// 読み込み直後はドックがまだ印を書いていないことがある（OBS の起動直後）ので、ドック無しとみなす秒だけ待ってから出す。
+// ドックを削除した・フォルダを移動したときは、ソースを読み直せばまた出る
 function ドック用のURLを出すか決める() {
-  const ドック = 読む(鍵.ドック, null);
-  const 動いている = ドック?.パス === 今のパス() && Date.now() - ドック.時刻 < ドック無しとみなす秒 * 1000;
-  document.getElementById("ソース案内").hidden = 動いている;
+  const 案内 = document.getElementById("ソース案内");
+  const ドックが動いている = () => {
+    const ドック = 読む(鍵.ドック, null);
+    return ドック?.パス === 今のパス() && Date.now() - ドック.時刻 < ドック無しとみなす秒 * 1000;
+  };
+  let 見つけた = false;
+  let 見張り = null;
+  const 確かめる = () => {
+    if (!ドックが動いている()) return;
+    見つけた = true;
+    案内.hidden = true;
+    clearInterval(見張り);
+  };
+  確かめる();
+  if (見つけた) return;
+  見張り = setInterval(確かめる, ドック印の間隔ミリ秒);
+  setTimeout(() => { if (!見つけた) 案内.hidden = false; }, ドック無しとみなす秒 * 1000);
 }
 
 // ===== ドックで起動 =====
@@ -451,8 +478,8 @@ function 記録を表示() {
 function ソースの状態を表示() {
   const 状態 = 読む(鍵.状態, null);
   const 表示 = document.getElementById("ソースの状態");
-  // 監視中は確認のたびに書かれる。書かれなくなったら止まっている（OBS から外した・シャットダウンした等）
-  const 止まっている = 状態?.よい && Date.now() - 状態.時刻 > ソース停止とみなす秒 * 1000;
+  // ソースは動いている間ずっと書き続ける（エラー・ログイン待ちでも）。書かれなくなったら止まっている（OBS から外した・シャットダウンした等）
+  const 止まっている = 状態 && Date.now() - 状態.時刻 > ソース停止とみなす秒 * 1000;
   if (!状態) {
     表示.textContent = "配信用ソースが見つかりません（OBS に入れたか確認）";
   } else if (止まっている) {
@@ -484,7 +511,7 @@ function 設定欄を表示() {
 // そこから postMessage でトークンが届く（受け取り：ログインの結果を受け取る）。
 // http://absolute へは戻れない：表示中のページがツイキャスのとき OBS はローカルファイルを返さない（設計判断.md）
 function ログインする() {
-  if (!ClientID || ClientID.includes("★")) { 記録("ログインに使うアプリ（ClientID）が設定されていません（作者の作業待ち）。当面はトークン欄に手で入れてください", "エラー"); return; }
+  if (!ClientID || ClientID.includes("★")) { 記録("ログインに使うアプリ（ClientID）が設定されていません（作者の作業待ち）", "エラー"); return; }
   // crypto.randomUUID は安全なオリジン限定で http://absolute では使えないため、getRandomValues で作る
   const state = [...crypto.getRandomValues(new Uint8Array(16))].map(数 => 数.toString(16).padStart(2, "0")).join("");
   書く(鍵.ログインstate, state);
