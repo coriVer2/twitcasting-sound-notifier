@@ -41,7 +41,6 @@
   #記録 li.鳴らす { color: #7bff9a; }
   /* ソースの画面に出すドック用 URL（ドックが登録されるまで） */
   #ソース案内 { position: fixed; inset: 0; overflow: auto; background: #1e1e1e; color: #eee; padding: 16px; font-size: 20px; line-height: 1.6; }
-  #ソース案内 .URL { margin: 10px 0; padding: 8px; background: #111; font-family: monospace; word-break: break-all; user-select: all; }
   #ソース案内 button { font-size: 18px; }
   #ソース案内 .注意書き { margin-top: 20px; color: #ffcf6b; }
 </style>
@@ -77,9 +76,9 @@
 
 <!-- OBS のソースで、このフォルダのドックがまだ無いとき：ドック用の URL を出す（ドックが開けば消える） -->
 <div id="ソース案内" hidden>
-  ドック用URL：
-  <div id="ソースのドックURL" class="URL"></div>
-  <button id="ソースのコピー">コピー</button>
+  <!-- パス（ユーザー名を含む）が配信に映らないよう、URL は画面に出さずコピーだけできるようにする -->
+  <span id="ソースのドックURL" hidden></span>
+  <button id="ソースのコピー">ドック用URLをコピー</button>
   <p class="注意書き">※※コピーボタンを押すには！※※<br>
     ソースにある「ブラウザ」を右クリック ⇒ 「対話（操作）」をクリック</p>
 </div>
@@ -586,7 +585,7 @@ function ボタンでコピー(ボタン, 元のID) {
   const 元の文字 = ボタン.textContent;
   ボタン.onclick = async () => {
     const できた = await 文字をコピー(document.getElementById(元のID).textContent);
-    ボタン.textContent = できた ? "コピーしました" : "コピーできません。URL をクリックして Ctrl+C";
+    ボタン.textContent = できた ? "コピーしました" : "コピーできませんでした";
     setTimeout(() => { ボタン.textContent = 元の文字; }, 3000);
   };
 }
